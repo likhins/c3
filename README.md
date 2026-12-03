@@ -11,11 +11,11 @@ gradle wrapper --gradle-version 8.9   # once, if gradlew is not present
 APK: `app/build/outputs/apk/debug/app-debug.apk`. CI (`.github/workflows/android-ci.yml`) runs the same on every push/PR and uploads the APK artifact. If `gradle/wrapper/gradle-wrapper.jar` is not committed, CI generates the wrapper first.
 
 ## Fonts (optional; the build never depends on them)
-Drop these into `app/src/main/res/font/` (exact lowercase names):
-- `ntype82.ttf` (display, readouts, logo)
-- `space_grotesk_regular.ttf`, `space_grotesk_medium.ttf`, `space_grotesk_bold.ttf` (body, keypad, chips)
+Both are open source (SIL OFL). Drop the files into `app/src/main/res/font/` (lowercase, underscores):
+- Display (logo, readouts, headers): `geist_serif.ttf` (also accepted: `geist_serif_regular`, `geist_mono`, `geist`, `ntype82`)
+- Body/keypad/chips: `space_grotesk_regular.ttf`, `space_grotesk_medium.ttf`, `space_grotesk_bold.ttf`
 
-Until then the app falls back to system Monospace / SansSerif.
+Sizes are set in `Type.kt` (sp), not in the font files. Until files are added the app falls back to system Monospace / SansSerif.
 
 ## Phase 1 debug
 Long-press the `c³` logo or the Scratchpad Ribbon to open the debug drawer (seed/remove/clear chips). Long-press a chip to remove it.
@@ -26,3 +26,8 @@ Long-press the `c³` logo or the Scratchpad Ribbon to open the debug drawer (see
 - `DAYS` shows today + result days as a date.
 - `PIN` pushes the current result to the ribbon (unit follows the toggle: NUM→number, HRS→hours, MIN→minutes, DAYS→days).
 - Tap a ribbon chip to insert it into the expression (converted to the active unit, e.g. a `90 min` chip becomes `1.5` in HRS mode).
+
+## Phase 3 — Clock
+- **Alarm:** Room-backed list, exact `AlarmManager` scheduling (Android 12+ permission handled with an in-app banner and an inexact fallback), full-screen alarm UI with Snooze (10 min) / Dismiss, re-armed after reboot.
+- **Stopwatch:** `SystemClock.elapsedRealtime()`-based, laps with splits, "Send to Ribbon" pushes hours and minutes chips.
+- **Timer:** presets + custom MIN/SEC steppers, Signal Red progress ring, foreground service + countdown notification, backup exact alarm, "Send to Ribbon" on pause/finish.

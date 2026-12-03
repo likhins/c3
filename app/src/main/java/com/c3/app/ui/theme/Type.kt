@@ -14,21 +14,20 @@ import androidx.compose.ui.unit.sp
 class C3Fonts(val display: FontFamily, val body: FontFamily)
 
 /**
- * Looks up fonts by resource NAME at runtime, so the build never fails when .ttf files are
- * absent. Drop these into app/src/main/res/font/ (lowercase, underscores):
- *   geist_serif_regular.ttf, space_grotesk_regular.ttf, space_grotesk_medium.ttf, space_grotesk_bold.ttf
- * Fallbacks: Serif (display) and SansSerif (body).
+ * Fonts are looked up by resource NAME at runtime, so the build never fails when files are absent.
+ * Put them in app/src/main/res/font/ (lowercase, underscores). The first display name found wins:
+ *   geist_serif.ttf | geist_serif_regular.ttf | geist_mono.ttf | geist.ttf | ntype82.ttf
+ *   space_grotesk_regular.ttf, space_grotesk_medium.ttf, space_grotesk_bold.ttf
+ * Fallbacks: Monospace (display) and SansSerif (body).
  */
+private val DISPLAY_FONT_NAMES = listOf("geist_serif", "geist_serif_regular", "geist_mono", "geist", "ntype82")
+
 @Suppress("DiscouragedApi")
 private fun Context.fontRes(name: String): Int = resources.getIdentifier(name, "font", packageName)
 
 private fun buildFonts(ctx: Context): C3Fonts {
-    val geistSerif = ctx.fontRes("geist_serif_regular")
-    val display = if (geistSerif != 0) {
-        FontFamily(Font(geistSerif, FontWeight.Normal))
-    } else {
-        FontFamily.Serif
-    }
+    val displayRes = DISPLAY_FONT_NAMES.map { ctx.fontRes(it) }.firstOrNull { it != 0 } ?: 0
+    val display = if (displayRes != 0) FontFamily(Font(displayRes, FontWeight.Normal)) else FontFamily.Monospace
 
     val reg = ctx.fontRes("space_grotesk_regular")
     val med = ctx.fontRes("space_grotesk_medium")

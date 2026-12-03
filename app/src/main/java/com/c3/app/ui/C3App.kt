@@ -25,12 +25,17 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.c3.app.calc.CalculatorViewModel
+import com.c3.app.clock.AlarmViewModel
+import com.c3.app.clock.StopwatchViewModel
+import com.c3.app.clock.TimerViewModel
+import com.c3.app.scratchpad.ChipUnit
 import com.c3.app.scratchpad.ScratchpadRibbon
 import com.c3.app.scratchpad.ScratchpadViewModel
 import com.c3.app.ui.components.C3BottomBar
 import com.c3.app.ui.components.C3Header
 import com.c3.app.ui.components.DotDivider
 import com.c3.app.ui.screens.CalculatorScreen
+import com.c3.app.ui.screens.ClockScreen
 import com.c3.app.ui.screens.PlaceholderScreen
 import com.c3.app.ui.theme.C3
 
@@ -42,6 +47,9 @@ fun C3App() {
     // as "scoped to the main graph" and lets the ribbon (outside the NavHost) share them.
     val vm: ScratchpadViewModel = viewModel()
     val calcVm: CalculatorViewModel = viewModel()
+    val stopwatchVm: StopwatchViewModel = viewModel()
+    val timerVm: TimerViewModel = viewModel()
+    val alarmVm: AlarmViewModel = viewModel()
     val state by vm.state.collectAsStateWithLifecycle()
     var showDebug by remember { mutableStateOf(false) }
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
@@ -91,7 +99,10 @@ fun C3App() {
                 PlaceholderScreen("CAL", "PHASE 4", "Monthly grid and time-blocked agenda land here.")
             }
             composable(Destination.CLOCK.route) {
-                PlaceholderScreen("CLOCK", "PHASE 3", "Alarm, stopwatch and timer land here.")
+                ClockScreen(stopwatchVm, timerVm, alarmVm) { label, values ->
+                    vm.addChip(label, values.hours, ChipUnit.HOURS)
+                    vm.addChip(label, values.minutes, ChipUnit.MINUTES)
+                }
             }
         }
     }
