@@ -25,19 +25,29 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.c3.app.calc.CalculatorViewModel
+import com.c3.app.calendar.CalendarMath
+import com.c3.app.calendar.CalendarViewModel
+import com.c3.app.calendar.EventEntity
 import com.c3.app.clock.AlarmViewModel
+import com.c3.app.clock.ClockTabViewModel
 import com.c3.app.clock.StopwatchViewModel
 import com.c3.app.clock.TimerViewModel
 import com.c3.app.scratchpad.ChipUnit
+import com.c3.app.scratchpad.ScratchpadChip
 import com.c3.app.scratchpad.ScratchpadRibbon
 import com.c3.app.scratchpad.ScratchpadViewModel
 import com.c3.app.ui.components.C3BottomBar
 import com.c3.app.ui.components.C3Header
 import com.c3.app.ui.components.DotDivider
+import com.c3.app.ui.screens.CalendarScreen
 import com.c3.app.ui.screens.CalculatorScreen
 import com.c3.app.ui.screens.ClockScreen
-import com.c3.app.ui.screens.PlaceholderScreen
+import com.c3.app.ui.screens.EventSheet
 import com.c3.app.ui.theme.C3
+import java.time.LocalDate
+import java.time.LocalTime
+
+private const val CLOCK_TAB_TIMER = 2
 
 @Composable
 fun C3App() {
@@ -50,8 +60,13 @@ fun C3App() {
     val stopwatchVm: StopwatchViewModel = viewModel()
     val timerVm: TimerViewModel = viewModel()
     val alarmVm: AlarmViewModel = viewModel()
+    val clockTabVm: ClockTabViewModel = viewModel()
+    val calendarVm: CalendarViewModel = viewModel()
+
     val state by vm.state.collectAsStateWithLifecycle()
     var showDebug by remember { mutableStateOf(false) }
+    var chipMenu by remember { mutableStateOf<ScratchpadChip?>(null) }
+    var scheduleDraft by remember { mutableStateOf<EventEntity?>(null) }
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
 
     val navigateTo: (Destination) -> Unit = { d ->
@@ -60,6 +75,10 @@ fun C3App() {
             launchSingleTop = true
             restoreState = true
         }
+    }
+    val insertChip: (ScratchpadChip) -> Unit = { chip ->
+        calcVm.insertChip(chip)
+        if (route != Destination.CALC.route) navigateTo(Destination.CALC)
     }
 
     Scaffold(
@@ -70,11 +89,8 @@ fun C3App() {
                 C3Header(onLogoLongPress = { showDebug = true })
                 ScratchpadRibbon(
                     state = state,
-                    onChipClick = { chip ->
-                        calcVm.insertChip(chip)
-                        if (route != Destination.CALC.route) navigateTo(Destination.CALC)
-                    },
-                    onChipLongPress = vm::removeChip,
+                    onChipClick = insertChip,
+                    onChipLongPress = { chipMenu = it },
                     onRibbonLongPress = { showDebug = true },
                 )
                 Spacer(Modifier.height(12.dp))
@@ -96,10 +112,22 @@ fun C3App() {
                 CalculatorScreen(calcVm) { value, unit -> vm.addChip("RESULT", value, unit) }
             }
             composable(Destination.CAL.route) {
-                PlaceholderScreen("CAL", "PHASE 4", "Monthly grid and time-blocked agenda land here.")
+                CalendarScreen(
+                    vm = calendarVm,
+                    // Calendar -> Clock: preload the timer with the event's exact duration and open it.
+                    onLaunchTimer = { e ->
+                        timerVm.prepare(e.durationMinutes * 60_000L)
+                        clockTabVm.select(CLOCK_TAB_TIMER)
+                        navigateTo(Destination.CLOCK)
+                    },
+                    // Calendar -> Scratchpad: pin the event's hours.
+                    onPinHours = { e ->
+                        vm.addChip(CalendarMath.chipLabel(e.title), CalendarMath.hours(e.durationMinutes), ChipUnit.HOURS)
+                    },
+                )
             }
             composable(Destination.CLOCK.route) {
-                ClockScreen(stopwatchVm, timerVm, alarmVm) { label, values ->
+                ClockScreen(stopwatchVm, timerVm, alarmVm, clockTabVm) { label, values ->
                     vm.addChip(label, values.hours, ChipUnit.HOURS)
                     vm.addChip(label, values.minutes, ChipUnit.MINUTES)
                 }
@@ -108,4 +136,39 @@ fun C3App() {
     }
 
     if (showDebug) DebugSheet(vm, state.chips.size) { showDebug = false }
+
+    chipMenu?.let { chip ->
+        val minutes = CalendarMath.blockMinutes(chip.numericValue, chip.unit)
+        ChipActionsSheet(
+            chip = chip,
+            onInsert = { insertChip(chip); chipMenu = null },
+            // Calculator -> Calendar: only hour/minute chips can become a block.
+            onSchedule = if (minutes != null) ({
+                scheduleDraft = EventEntity(
+                    title = chip.label.trim().ifBlank { "BLOCK" },
+                    date = calendarVm.selectedDate.value.toString(),
+                    startMinutes = ((LocalTime.now().hour + 1) % 24) * 60,
+                    durationMinutes = minutes,
+                )
+                chipMenu = null
+            }) else null,
+            onRemove = { vm.removeChip(chip.id); chipMenu = null },
+            onDismiss = { chipMenu = null },
+        )
+    }
+
+    scheduleDraft?.let { draft ->
+        EventSheet(
+            initial = draft,
+            heading = "SCHEDULE BLOCK",
+            onSave = {
+                calendarVm.save(it)
+                calendarVm.select(LocalDate.parse(it.date))
+                scheduleDraft = null
+                navigateTo(Destination.CAL)
+            },
+            onDelete = null,
+            onDismiss = { scheduleDraft = null },
+        )
+    }
 }

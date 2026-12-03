@@ -31,3 +31,10 @@ Long-press the `c³` logo or the Scratchpad Ribbon to open the debug drawer (see
 - **Alarm:** Room-backed list, exact `AlarmManager` scheduling (Android 12+ permission handled with an in-app banner and an inexact fallback), full-screen alarm UI with Snooze (10 min) / Dismiss, re-armed after reboot.
 - **Stopwatch:** `SystemClock.elapsedRealtime()`-based, laps with splits, "Send to Ribbon" pushes hours and minutes chips.
 - **Timer:** presets + custom MIN/SEC steppers, Signal Red progress ring, foreground service + countdown notification, backup exact alarm, "Send to Ribbon" on pause/finish.
+
+## Phase 4 — Calendar + two-way workflows
+- **Calendar tab:** monochrome month grid (Signal Red dot on the selected day, grey dot on days with events), daily agenda timeline backed by Room (`events` table, DB v2 with a 1→2 migration that keeps alarms).
+- **Events:** title, date, start time, duration, rate-or-tag. Numeric rates show earnings (`50/h = 75`).
+- **Calendar → Clock:** `LAUNCH TIMER` on an event opens Clock → Timer preloaded with the event's duration (any running timer is reset).
+- **Calendar → Scratchpad:** `PIN 1.5 h` pins the event's hours as a ribbon chip.
+- **Calculator → Calendar:** long-press an hours/minutes chip → `SCHEDULE BLOCK` → pick date/time → saved and shown on the calendar. (Long-press on a chip now opens an action sheet: insert / schedule / remove.)

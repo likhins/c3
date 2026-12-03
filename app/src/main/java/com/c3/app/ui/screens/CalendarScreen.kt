@@ -1,0 +1,314 @@
+package com.c3.app.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.c3.app.calendar.CalendarMath
+import com.c3.app.calendar.CalendarViewModel
+import com.c3.app.calendar.EventEntity
+import com.c3.app.scratchpad.formatNumber
+import com.c3.app.ui.components.C3PillButton
+import com.c3.app.ui.components.C3TextField
+import com.c3.app.ui.components.DotDivider
+import com.c3.app.ui.components.RepeatIconButton
+import com.c3.app.ui.components.StepperColumn
+import com.c3.app.ui.components.c3Card
+import com.c3.app.ui.theme.C3
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle as JTextStyle
+import java.util.Locale
+
+private val DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, d MMM yyyy")
+private val WEEKDAYS = listOf("M", "T", "W", "T", "F", "S", "S")
+
+@Composable
+fun CalendarScreen(
+    vm: CalendarViewModel,
+    onLaunchTimer: (EventEntity) -> Unit,
+    onPinHours: (EventEntity) -> Unit,
+) {
+    val c = C3.colors
+    val month by vm.visibleMonth.collectAsStateWithLifecycle()
+    val selected by vm.selectedDate.collectAsStateWithLifecycle()
+    val events by vm.dayEvents.collectAsStateWithLifecycle()
+    val eventDates by vm.eventDates.collectAsStateWithLifecycle()
+    var editing by remember { mutableStateOf<EventEntity?>(null) }
+
+    val today = LocalDate.now()
+    val nowMinutes = LocalTime.now().let { it.hour * 60 + it.minute }
+    val title = month.month.getDisplayName(JTextStyle.FULL, Locale.getDefault()).uppercase() + " " + month.year
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        // ---- month header
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.headlineSmall, color = c.text)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RepeatIconButton(Icons.Filled.KeyboardArrowLeft, "Previous month") { vm.prevMonth() }
+                RepeatIconButton(Icons.Filled.KeyboardArrowRight, "Next month") { vm.nextMonth() }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+
+        // ---- weekday header + grid
+        Row(Modifier.fillMaxWidth()) {
+            WEEKDAYS.forEach {
+                Text(it, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = c.muted, textAlign = TextAlign.Center)
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        CalendarMath.monthGrid(month).chunked(7).forEach { week ->
+            Row(Modifier.fillMaxWidth()) {
+                week.forEach { date ->
+                    DayCell(
+                        date = date,
+                        selected = date == selected,
+                        isToday = date == today,
+                        hasEvents = date != null && date.toString() in eventDates,
+                        onClick = { date?.let(vm::select) },
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        DotDivider()
+        Spacer(Modifier.height(12.dp))
+
+        // ---- agenda header
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(selected.format(DATE_FMT).uppercase(), style = MaterialTheme.typography.labelLarge, color = c.text)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                C3PillButton("TODAY", vm::goToday)
+                C3PillButton(
+                    "+ EVENT",
+                    { editing = EventEntity(title = "", date = selected.toString(), startMinutes = 9 * 60, durationMinutes = 60) },
+                    filled = true,
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+
+        // ---- agenda timeline
+        if (events.isEmpty()) {
+            Box(Modifier.fillMaxWidth().c3Card().padding(24.dp), contentAlignment = Alignment.Center) {
+                Text("NO EVENTS · TAP + EVENT", style = MaterialTheme.typography.labelMedium, color = c.muted)
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                events.forEach { e ->
+                    val live = selected == today && nowMinutes >= e.startMinutes && nowMinutes < e.startMinutes + e.durationMinutes
+                    EventRow(e, live, onEdit = { editing = e }, onPin = { onPinHours(e) }, onLaunch = { onLaunchTimer(e) })
+                }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+
+    editing?.let { draft ->
+        EventSheet(
+            initial = draft,
+            heading = if (draft.id == 0L) "NEW EVENT" else "EDIT EVENT",
+            onSave = { vm.save(it); vm.select(LocalDate.parse(it.date)); editing = null },
+            onDelete = if (draft.id != 0L) ({ vm.delete(draft.id); editing = null }) else null,
+            onDismiss = { editing = null },
+        )
+    }
+}
+
+@Composable
+private fun RowScope.DayCell(date: LocalDate?, selected: Boolean, isToday: Boolean, hasEvents: Boolean, onClick: () -> Unit) {
+    val c = C3.colors
+    if (date == null) {
+        Spacer(Modifier.weight(1f).aspectRatio(1f))
+        return
+    }
+    val dot = when {
+        selected -> c.accent
+        hasEvents -> c.muted
+        else -> Color.Transparent
+    }
+    val shape = CircleShape
+    Column(
+        Modifier
+            .weight(1f)
+            .aspectRatio(1f)
+            .padding(2.dp)
+            .clip(shape)
+            .then(
+                if (selected) Modifier.background(c.text, shape)
+                else if (isToday) Modifier.border(1.dp, c.muted, shape)
+                else Modifier,
+            )
+            .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.labelLarge, color = if (selected) c.canvas else c.text)
+        Box(Modifier.padding(top = 2.dp).size(4.dp).background(dot, CircleShape))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EventRow(e: EventEntity, live: Boolean, onEdit: () -> Unit, onPin: () -> Unit, onLaunch: () -> Unit) {
+    val c = C3.colors
+    val rate = CalendarMath.describeRate(e.durationMinutes, e.hourlyRateOrTag)
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.width(48.dp)) {
+            Text(CalendarMath.clockText(e.startMinutes), style = MaterialTheme.typography.labelLarge, color = c.text)
+            Text(CalendarMath.clockText(e.startMinutes + e.durationMinutes), style = MaterialTheme.typography.labelMedium, color = c.muted)
+        }
+        Column(Modifier.fillMaxHeight().width(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(8.dp).background(if (live) c.accent else c.muted, CircleShape))
+            Box(Modifier.weight(1f).width(1.dp).background(c.border))
+        }
+        Column(
+            Modifier.weight(1f).c3Card().clickable(onClick = onEdit).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(e.title, style = MaterialTheme.typography.titleMedium, color = c.text)
+            if (rate != null) Text(rate, style = MaterialTheme.typography.labelMedium, color = c.muted)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                C3PillButton("PIN ${formatNumber(CalendarMath.hours(e.durationMinutes))} h", onPin)
+                C3PillButton("LAUNCH TIMER", onLaunch)
+            }
+        }
+    }
+}
+
+/** Create / edit sheet. Also used for "Schedule Block" from a Scratchpad chip. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EventSheet(
+    initial: EventEntity,
+    heading: String,
+    onSave: (EventEntity) -> Unit,
+    onDelete: (() -> Unit)?,
+    onDismiss: () -> Unit,
+) {
+    val c = C3.colors
+    var title by remember(initial) { mutableStateOf(initial.title) }
+    var tag by remember(initial) { mutableStateOf(initial.hourlyRateOrTag) }
+    var date by remember(initial) { mutableStateOf(LocalDate.parse(initial.date)) }
+    var start by remember(initial) { mutableStateOf(initial.startMinutes) }
+    var dur by remember(initial) { mutableStateOf(initial.durationMinutes) }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.card) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(heading, style = MaterialTheme.typography.headlineSmall, color = c.text)
+            C3TextField(title, { title = it }, "TITLE")
+            C3TextField(tag, { tag = it }, "RATE OR TAG (e.g. 50 or CLIENT-A)")
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                RepeatIconButton(Icons.Filled.KeyboardArrowLeft, "Previous day") { date = date.minusDays(1) }
+                Text(date.format(DATE_FMT).uppercase(), style = MaterialTheme.typography.labelLarge, color = c.text)
+                RepeatIconButton(Icons.Filled.KeyboardArrowRight, "Next day") { date = date.plusDays(1) }
+            }
+
+            DotDivider()
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                StepperColumn(
+                    "START HR", "%02d".format(Locale.ROOT, start / 60),
+                    { start = (start + 60) % 1440 }, { start = (start + 1380) % 1440 },
+                )
+                Spacer(Modifier.width(12.dp))
+                StepperColumn(
+                    "MIN", "%02d".format(Locale.ROOT, start % 60),
+                    { start = (start / 60) * 60 + (start % 60 + 1) % 60 },
+                    { start = (start / 60) * 60 + (start % 60 + 59) % 60 },
+                )
+                Spacer(Modifier.width(24.dp))
+                StepperColumn(
+                    "DUR H", "%02d".format(Locale.ROOT, dur / 60),
+                    { dur = (dur + 60).coerceAtMost(CalendarMath.MAX_BLOCK_MINUTES) },
+                    { dur = (dur - 60).coerceAtLeast(CalendarMath.MIN_BLOCK_MINUTES) },
+                )
+                Spacer(Modifier.width(12.dp))
+                StepperColumn(
+                    "DUR M", "%02d".format(Locale.ROOT, dur % 60),
+                    { dur = (dur + 5).coerceAtMost(CalendarMath.MAX_BLOCK_MINUTES) },
+                    { dur = (dur - 5).coerceAtLeast(CalendarMath.MIN_BLOCK_MINUTES) },
+                )
+            }
+            Text(
+                CalendarMath.timeRange(start, dur) + "  \u00B7  " + formatNumber(CalendarMath.hours(dur)) + " h",
+                style = MaterialTheme.typography.labelMedium,
+                color = c.muted,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+            )
+
+            Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (onDelete != null) C3PillButton("DELETE", onDelete, Modifier.weight(1f))
+                C3PillButton(
+                    "SAVE",
+                    {
+                        onSave(
+                            initial.copy(
+                                title = title.trim().ifBlank { "BLOCK" },
+                                hourlyRateOrTag = tag.trim(),
+                                date = date.toString(),
+                                startMinutes = start,
+                                durationMinutes = dur,
+                            ),
+                        )
+                    },
+                    Modifier.weight(1f),
+                    filled = true,
+                )
+            }
+        }
+    }
+}

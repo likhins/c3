@@ -9,6 +9,9 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import com.c3.app.calendar.EventDao
+import com.c3.app.calendar.EventEntity
+import com.c3.app.calendar.MIGRATION_1_2
 import android.content.Context
 import kotlinx.coroutines.flow.Flow
 
@@ -43,16 +46,17 @@ interface AlarmDao {
     suspend fun setEnabled(id: Long, enabled: Boolean)
 }
 
-@Database(entities = [AlarmEntity::class], version = 1, exportSchema = false)
+@Database(entities = [AlarmEntity::class, EventEntity::class], version = 2, exportSchema = false)
 abstract class C3Database : RoomDatabase() {
     abstract fun alarmDao(): AlarmDao
+    abstract fun eventDao(): EventDao
 
     companion object {
         @Volatile private var instance: C3Database? = null
 
         fun get(context: Context): C3Database = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, C3Database::class.java, "c3.db")
-                .build().also { instance = it }
+                .addMigrations(MIGRATION_1_2).build().also { instance = it }
         }
     }
 }

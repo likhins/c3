@@ -29,14 +29,14 @@ import com.c3.app.ui.theme.C3
 
 /**
  * Persistent top ribbon. Tap a chip to insert its value into the calculator; long-press a chip
- * to remove it; long-press the ribbon background to open the debug drawer.
+ * for actions (insert / schedule block / remove); long-press the ribbon background to open the debug drawer.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ScratchpadRibbon(
     state: ScratchpadState,
     onChipClick: (ScratchpadChip) -> Unit,
-    onChipLongPress: (Long) -> Unit,
+    onChipLongPress: (ScratchpadChip) -> Unit,
     onRibbonLongPress: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -74,7 +74,7 @@ fun ScratchpadRibbon(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(state.chips, key = { it.id }) { chip ->
-                    RibbonChip(chip, onClick = { onChipClick(chip) }, onLongPress = { onChipLongPress(chip.id) })
+                    RibbonChip(chip, onClick = { onChipClick(chip) }, onLongPress = { onChipLongPress(chip) })
                 }
             }
         }

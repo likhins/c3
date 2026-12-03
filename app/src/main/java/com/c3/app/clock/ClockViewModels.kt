@@ -37,6 +37,12 @@ class TimerViewModel(private val app: Application) : AndroidViewModel(app) {
     fun pause() = TimerEngine.pause(app)
     fun resume() = TimerEngine.resume(app)
     fun reset() = TimerEngine.reset(app)
+
+    /** Preload a countdown (e.g. from a calendar event). Cancels any running, paused or finished timer first. */
+    fun prepare(ms: Long) {
+        if (TimerEngine.state.value !== TimerState.Idle) TimerEngine.reset(app)
+        _setMs.value = ms.coerceIn(1_000L, 99 * 3_600_000L)
+    }
 }
 
 class AlarmViewModel(app: Application) : AndroidViewModel(app) {
@@ -50,4 +56,11 @@ class AlarmViewModel(app: Application) : AndroidViewModel(app) {
     fun setEnabled(alarm: AlarmEntity, enabled: Boolean) { viewModelScope.launch { repo.setEnabled(alarm, enabled) } }
     fun delete(id: Long) { viewModelScope.launch { repo.delete(id) } }
     fun canScheduleExact(): Boolean = scheduler.canScheduleExact()
+}
+
+/** Which Clock sub-tab is showing (0 = Alarm, 1 = Stopwatch, 2 = Timer). Lets other tabs deep-link. */
+class ClockTabViewModel : ViewModel() {
+    private val _tab = MutableStateFlow(0)
+    val tab: StateFlow<Int> = _tab.asStateFlow()
+    fun select(index: Int) { _tab.value = index }
 }

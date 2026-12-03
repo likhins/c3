@@ -49,6 +49,7 @@ import com.c3.app.clock.AlarmEntity
 import com.c3.app.clock.AlarmTime
 import com.c3.app.clock.AlarmViewModel
 import com.c3.app.clock.ClockFormat
+import com.c3.app.clock.ClockTabViewModel
 import com.c3.app.clock.StopwatchViewModel
 import com.c3.app.clock.TimerLogic
 import com.c3.app.clock.TimerState
@@ -83,11 +84,12 @@ fun ClockScreen(
     stopwatchVm: StopwatchViewModel,
     timerVm: TimerViewModel,
     alarmVm: AlarmViewModel,
+    tabVm: ClockTabViewModel,
     onSendToRibbon: (String, ClockFormat.RibbonValues) -> Unit,
 ) {
-    var tab by rememberSaveable { mutableStateOf(0) }
+    val tab by tabVm.tab.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        C3Segmented(listOf("ALARM", "STOPWATCH", "TIMER"), tab, { tab = it }, Modifier.fillMaxWidth())
+        C3Segmented(listOf("ALARM", "STOPWATCH", "TIMER"), tab, { tabVm.select(it) }, Modifier.fillMaxWidth())
         Spacer(Modifier.height(20.dp))
         when (tab) {
             0 -> AlarmPane(alarmVm)
