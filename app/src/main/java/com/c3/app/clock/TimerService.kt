@@ -7,7 +7,6 @@ import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
 import androidx.core.app.ServiceCompat
-import androidx.core.app.ServiceInfoCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -33,7 +32,7 @@ class TimerService : Service() {
         )
         // Must always call startForeground after startForegroundService(), even if we stop right away.
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-        else ServiceInfoCompat.FOREGROUND_SERVICE_TYPE_MANIFEST
+        else ServiceInfo.FOREGROUND_SERVICE_TYPE_MANIFEST
         ServiceCompat.startForeground(this, NotificationHelper.ID_TIMER_RUNNING, notification, type)
 
         if (running == null) {
