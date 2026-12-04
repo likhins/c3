@@ -1,40 +1,53 @@
 # c³ (C-Cube)
 
-Native Android utility app: Calculator + Calendar + Clock sharing a **Scratchpad Ribbon**.
-Kotlin, Jetpack Compose, Room, MVVM. `minSdk 28`, `targetSdk/compileSdk 35`.
+Native Android utility app that unifies a **Calculator**, **Calendar** and **Clock** (alarm, stopwatch, timer)
+through a shared **Scratchpad Ribbon** ("Smart Time-Block Math"), styled as a Nothing OS–inspired industrial
+monochrome UI. 100% Kotlin + Jetpack Compose, MVVM, Room, Coroutines/Flow.
+`minSdk 28` (Android 9) · `targetSdk / compileSdk 35`.
 
 ## Build
-```
+```bash
 gradle wrapper --gradle-version 8.9   # once, if gradlew is not present
 ./gradlew testDebugUnitTest assembleDebug
 ```
-APK: `app/build/outputs/apk/debug/app-debug.apk`. CI (`.github/workflows/android-ci.yml`) runs the same on every push/PR and uploads the APK artifact. If `gradle/wrapper/gradle-wrapper.jar` is not committed, CI generates the wrapper first.
+Debug APK: `app/build/outputs/apk/debug/app-debug.apk`
+
+### Release APK
+```bash
+./gradlew assembleRelease
+```
+Output: `app/build/outputs/apk/release/`. It is **unsigned** unless these environment variables are set:
+`C3_KEYSTORE_PATH`, `C3_KEYSTORE_PASSWORD`, `C3_KEY_ALIAS`, `C3_KEY_PASSWORD`.
+
+### GitHub Actions
+`.github/workflows/android-ci.yml` runs on every push/PR: unit tests, debug build, release build, and uploads both APKs
+(`c3-app-debug`, `c3-app-release`). To get a **signed** release APK, add repository secrets
+`C3_KEYSTORE_BASE64` (base64 of your `.jks`), `C3_KEYSTORE_PASSWORD`, `C3_KEY_ALIAS`, `C3_KEY_PASSWORD`.
+If the Gradle wrapper jar is not committed, CI generates it.
 
 ## Fonts (optional; the build never depends on them)
 Both are open source (SIL OFL). Drop the files into `app/src/main/res/font/` (lowercase, underscores):
 - Display (logo, readouts, headers): `geist_serif.ttf` (also accepted: `geist_serif_regular`, `geist_mono`, `geist`, `ntype82`)
 - Body/keypad/chips: `space_grotesk_regular.ttf`, `space_grotesk_medium.ttf`, `space_grotesk_bold.ttf`
 
-Sizes are set in `Type.kt` (sp), not in the font files. Until files are added the app falls back to system Monospace / SansSerif.
+Sizes are set in `Type.kt`. Without the files the app falls back to system Monospace / SansSerif.
 
-## Phase 1 debug
-Long-press the `c³` logo or the Scratchpad Ribbon to open the debug drawer (seed/remove/clear chips). Long-press a chip to remove it.
+## Features
+- **Scratchpad Ribbon** (persistent top bar): chips in hours / minutes / numbers / days. Tap = insert into the calculator
+  (unit-converted), long-press = actions (insert, schedule block, remove). Saved in Room, so chips survive app kills.
+- **Calculator:** own expression parser (`+ − × ÷ % ( )`), `NUM | HRS | MIN` result modes, `DAYS` date offset, `PIN` to ribbon.
+  Expression/mode survive process death (`SavedStateHandle`).
+- **Clock:** Alarm (Room, exact alarms, full-screen ring, snooze/dismiss, re-armed after reboot), Stopwatch (laps, send to ribbon),
+  Timer (foreground service, notification, backup alarm, send to ribbon).
+- **Calendar:** month grid, daily agenda, events with duration and rate/tag. Launch a timer from an event, pin its hours,
+  or schedule a ribbon chip as a block.
+- **Widget:** "c³" shows the next enabled alarm and quick-launch pills for Calc, Cal and Timer.
+  Long-press the home screen → Widgets → c³.
 
-## Phase 2 — Calculator
-- Keypad: digits, `+ − × ÷`, `%`, smart `( )`, backspace (long-press = clear), `C`, `=`.
-- `NUM | HRS | MIN` sets how the result is read: raw number, decimal hours (also shown as H:MM), or minutes (shown as H:MM and decimal hours).
-- `DAYS` shows today + result days as a date.
-- `PIN` pushes the current result to the ribbon (unit follows the toggle: NUM→number, HRS→hours, MIN→minutes, DAYS→days).
-- Tap a ribbon chip to insert it into the expression (converted to the active unit, e.g. a `90 min` chip becomes `1.5` in HRS mode).
+## Permissions
+Notifications (Android 13+), exact alarms (`SCHEDULE_EXACT_ALARM` on 12/12L with an in-app prompt, `USE_EXACT_ALARM` on 13+),
+foreground service (timer), full-screen intent (alarm ring), boot completed (re-arm alarms).
 
-## Phase 3 — Clock
-- **Alarm:** Room-backed list, exact `AlarmManager` scheduling (Android 12+ permission handled with an in-app banner and an inexact fallback), full-screen alarm UI with Snooze (10 min) / Dismiss, re-armed after reboot.
-- **Stopwatch:** `SystemClock.elapsedRealtime()`-based, laps with splits, "Send to Ribbon" pushes hours and minutes chips.
-- **Timer:** presets + custom MIN/SEC steppers, Signal Red progress ring, foreground service + countdown notification, backup exact alarm, "Send to Ribbon" on pause/finish.
-
-## Phase 4 — Calendar + two-way workflows
-- **Calendar tab:** monochrome month grid (Signal Red dot on the selected day, grey dot on days with events), daily agenda timeline backed by Room (`events` table, DB v2 with a 1→2 migration that keeps alarms).
-- **Events:** title, date, start time, duration, rate-or-tag. Numeric rates show earnings (`50/h = 75`).
-- **Calendar → Clock:** `LAUNCH TIMER` on an event opens Clock → Timer preloaded with the event's duration (any running timer is reset).
-- **Calendar → Scratchpad:** `PIN 1.5 h` pins the event's hours as a ribbon chip.
-- **Calculator → Calendar:** long-press an hours/minutes chip → `SCHEDULE BLOCK` → pick date/time → saved and shown on the calendar. (Long-press on a chip now opens an action sheet: insert / schedule / remove.)
+## Known limits
+- A running timer or stopwatch is lost if Android kills the app process (alarms and chips are persisted).
+- Release builds are not minified (`isMinifyEnabled = false`) and release lint is off; run `./gradlew lintDebug` separately.

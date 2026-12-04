@@ -17,9 +17,24 @@ android {
         versionName = "0.1.0"
     }
 
+    // Optional release signing: set these env vars (CI does this from repository secrets).
+    val keystorePath: String? = System.getenv("C3_KEYSTORE_PATH")
+    signingConfigs {
+        if (keystorePath != null) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("C3_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("C3_KEY_ALIAS")
+                keyPassword = System.getenv("C3_KEY_PASSWORD")
+            }
+        }
+    }
+    lint { checkReleaseBuilds = false }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (keystorePath != null) signingConfig = signingConfigs.getByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

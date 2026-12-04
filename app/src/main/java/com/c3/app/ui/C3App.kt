@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,6 +25,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.c3.app.LaunchTargets
 import com.c3.app.calc.CalculatorViewModel
 import com.c3.app.calendar.CalendarMath
 import com.c3.app.calendar.CalendarViewModel
@@ -50,7 +52,7 @@ import java.time.LocalTime
 private const val CLOCK_TAB_TIMER = 2
 
 @Composable
-fun C3App() {
+fun C3App(launchTarget: String? = null, onLaunchTargetConsumed: () -> Unit = {}) {
     val c = C3.colors
     val nav = rememberNavController()
     // Shared VMs. The app has a single navigation graph, so activity scope has the same lifetime
@@ -79,6 +81,18 @@ fun C3App() {
     val insertChip: (ScratchpadChip) -> Unit = { chip ->
         calcVm.insertChip(chip)
         if (route != Destination.CALC.route) navigateTo(Destination.CALC)
+    }
+
+    // Widget quick-launch buttons deep-link here.
+    LaunchedEffect(launchTarget) {
+        when (launchTarget) {
+            LaunchTargets.CALC -> navigateTo(Destination.CALC)
+            LaunchTargets.CAL -> navigateTo(Destination.CAL)
+            LaunchTargets.TIMER -> { clockTabVm.select(CLOCK_TAB_TIMER); navigateTo(Destination.CLOCK) }
+            LaunchTargets.ALARM -> { clockTabVm.select(0); navigateTo(Destination.CLOCK) }
+            else -> return@LaunchedEffect
+        }
+        onLaunchTargetConsumed()
     }
 
     Scaffold(

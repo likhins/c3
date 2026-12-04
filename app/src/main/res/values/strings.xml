@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">c³</string>
+    <string name="widget_description">Next alarm plus quick-launch for Calc, Cal and Timer</string>
 </resources>

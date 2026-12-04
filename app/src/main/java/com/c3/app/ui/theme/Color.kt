@@ -16,6 +16,7 @@ data class C3Colors(
 
 val SignalRed = Color(0xFFD71921)
 val MutedGrey = Color(0xFF8E8E93)
+val MutedGreyLight = Color(0xFF636366) // AA contrast on #FFFFFF / #F4F4F4
 
 val DarkC3 = C3Colors(
     canvas = Color(0xFF000000), card = Color(0xFF111111), border = Color(0xFF2A2A2A),
@@ -23,7 +24,7 @@ val DarkC3 = C3Colors(
 )
 val LightC3 = C3Colors(
     canvas = Color(0xFFF4F4F4), card = Color(0xFFFFFFFF), border = Color(0xFFDCDCDC),
-    text = Color(0xFF000000), muted = MutedGrey, accent = SignalRed, isDark = false,
+    text = Color(0xFF000000), muted = MutedGreyLight, accent = SignalRed, isDark = false,
 )
 
 val LocalC3 = staticCompositionLocalOf { DarkC3 }
