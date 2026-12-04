@@ -1,6 +1,12 @@
 package com.c3.app.ui
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.plus
+import androidx.navigation.NavBackStackEntry
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Column
@@ -50,6 +56,22 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 private const val CLOCK_TAB_TIMER = 2
+
+private fun tabIndex(route: String?) = Destination.entries.indexOfFirst { it.route == route }
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.forward(): Boolean =
+    tabIndex(targetState.destination.route) >= tabIndex(initialState.destination.route)
+
+/** Tabs slide in the direction of travel with a soft fade (premium, but quick). */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.tabEnter(): EnterTransition {
+    val dir = if (forward()) AnimatedContentTransitionScope.SlideDirection.Start else AnimatedContentTransitionScope.SlideDirection.End
+    return slideIntoContainer(dir, tween(300, easing = FastOutSlowInEasing)) { it / 6 } + fadeIn(tween(240))
+}
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.tabExit(): ExitTransition {
+    val dir = if (forward()) AnimatedContentTransitionScope.SlideDirection.Start else AnimatedContentTransitionScope.SlideDirection.End
+    return slideOutOfContainer(dir, tween(300, easing = FastOutSlowInEasing)) { it / 6 } + fadeOut(tween(160))
+}
 
 @Composable
 fun C3App(launchTarget: String? = null, onLaunchTargetConsumed: () -> Unit = {}) {
@@ -117,10 +139,10 @@ fun C3App(launchTarget: String? = null, onLaunchTargetConsumed: () -> Unit = {})
             navController = nav,
             startDestination = Destination.CALC.route,
             modifier = Modifier.padding(inner),
-            enterTransition = { fadeIn(tween(150)) },
-            exitTransition = { fadeOut(tween(100)) },
-            popEnterTransition = { fadeIn(tween(150)) },
-            popExitTransition = { fadeOut(tween(100)) },
+            enterTransition = { tabEnter() },
+            exitTransition = { tabExit() },
+            popEnterTransition = { tabEnter() },
+            popExitTransition = { tabExit() },
         ) {
             composable(Destination.CALC.route) {
                 CalculatorScreen(calcVm) { value, unit -> vm.addChip("RESULT", value, unit) }

@@ -1,6 +1,11 @@
 package com.c3.app.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import com.c3.app.ui.components.C3Segmented
+import com.c3.app.ui.components.pressScale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -68,7 +73,12 @@ fun CalculatorScreen(vm: CalculatorViewModel, onPin: (Double, ChipUnit) -> Unit)
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ModeToggle(state.mode, vm::setMode, Modifier.weight(1f))
+            C3Segmented(
+                TimeUnitMode.entries.map { it.label },
+                state.mode.ordinal,
+                { vm.setMode(TimeUnitMode.entries[it]) },
+                Modifier.weight(1f),
+            )
             TogglePill("DAYS", state.dateMode, vm::toggleDate)
             C3PillButton("PIN", onClick = { pin?.let { onPin(it.first, it.second) } }, filled = pin != null)
         }
@@ -91,12 +101,13 @@ private fun DisplayCard(state: CalcState, result: ExpressionEvaluator.Result) {
     val dateLine = if (state.dateMode && value != null) {
         TimeMath.addDays(LocalDate.now(), value.value)?.let { "+${Math.round(value.value)} d → ${it.format(DATE_FMT)}" }
     } else null
-    val size = when {
-        primary.length <= 8 -> 48
-        primary.length <= 11 -> 40
-        primary.length <= 14 -> 32
-        else -> 24
+    val targetSize = when {
+        primary.length <= 8 -> 48f
+        primary.length <= 11 -> 40f
+        primary.length <= 14 -> 32f
+        else -> 24f
     }
+    val size by animateFloatAsState(targetSize, tween(160), label = "readoutSize")
 
     Column(
         Modifier.fillMaxWidth().c3Card().heightIn(min = 156.dp).padding(16.dp),
@@ -231,14 +242,18 @@ private fun RowScope.KeyButton(k: KeyDef, onKey: (String) -> Unit) {
         }
     } else null
 
+    val source = remember { MutableInteractionSource() }
     Box(
         Modifier
             .weight(1f)
             .fillMaxHeight()
+            .pressScale(source)
             .clip(CircleShape)
             .background(bg, CircleShape)
             .border(1.dp, line, CircleShape)
             .combinedClickable(
+                interactionSource = source,
+                indication = null,
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onKey(k.key)

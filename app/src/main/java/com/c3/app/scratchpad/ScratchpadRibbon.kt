@@ -74,7 +74,12 @@ fun ScratchpadRibbon(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(state.chips, key = { it.id }) { chip ->
-                    RibbonChip(chip, onClick = { onChipClick(chip) }, onLongPress = { onChipLongPress(chip) })
+                    RibbonChip(
+                        chip,
+                        onClick = { onChipClick(chip) },
+                        onLongPress = { onChipLongPress(chip) },
+                        modifier = Modifier.animateItem(),
+                    )
                 }
             }
         }
@@ -83,11 +88,11 @@ fun ScratchpadRibbon(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RibbonChip(chip: ScratchpadChip, onClick: () -> Unit, onLongPress: () -> Unit) {
+private fun RibbonChip(chip: ScratchpadChip, onClick: () -> Unit, onLongPress: () -> Unit, modifier: Modifier = Modifier) {
     val c = C3.colors
     val haptic = LocalHapticFeedback.current
     Row(
-        Modifier
+        modifier
             .clip(CircleShape)
             .background(c.canvas, CircleShape)
             .border(1.dp, c.border, CircleShape)

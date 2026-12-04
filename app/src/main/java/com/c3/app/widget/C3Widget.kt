@@ -6,6 +6,8 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Typeface
+import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
 import com.c3.app.LaunchTargets
@@ -32,28 +34,54 @@ class C3Widget : AppWidgetProvider() {
                 } catch (e: Exception) {
                     null
                 }
-                val views = buildViews(app, next, now)
-                appWidgetIds.forEach { appWidgetManager.updateAppWidget(it, views) }
+                appWidgetIds.forEach { id ->
+                    val minWidthDp = appWidgetManager.getAppWidgetOptions(id)
+                        .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
+                    appWidgetManager.updateAppWidget(id, buildViews(app, next, now, minWidthDp))
+                }
             } finally {
                 pending.finish()
             }
         }
     }
 
-    private fun buildViews(ctx: Context, next: NextAlarm?, now: Long): RemoteViews {
+    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        onUpdate(context, appWidgetManager, intArrayOf(appWidgetId))
+    }
+
+    private fun buildViews(ctx: Context, next: NextAlarm?, now: Long, minWidthDp: Int): RemoteViews {
         val v = RemoteViews(ctx.packageName, R.layout.widget_c3)
+        val display = FontResolver.display(ctx)
+        val body = FontResolver.body(ctx, medium = false)
+        val bodyMedium = FontResolver.body(ctx, medium = true)
+        val maxPx = ((minWidthDp - 28) * ctx.resources.displayMetrics.density).toInt().coerceAtLeast(60)
+
+        fun text(viewId: Int, text: String, tf: Typeface, sp: Float, color: Int, spacing: Float = 0f, max: Int = Int.MAX_VALUE, tnum: Boolean = false) {
+            v.setImageViewBitmap(viewId, WidgetText.render(ctx, text, tf, sp, color, spacing, max, tnum))
+            v.setCharSequence(viewId, "setContentDescription", text)
+        }
+
+        val time: String
+        val detail: String
         if (next != null) {
-            v.setTextViewText(R.id.widget_time, ClockFormat.clock(next.alarm.hour, next.alarm.minute))
-            v.setTextViewText(
-                R.id.widget_detail,
-                AlarmTime.daysSummary(next.alarm.daysMask) + " \u00B7 " + WidgetMath.untilText(next.triggerMs - now),
-            )
+            time = ClockFormat.clock(next.alarm.hour, next.alarm.minute)
+            detail = AlarmTime.daysSummary(next.alarm.daysMask) + " \u00B7 " + WidgetMath.untilText(next.triggerMs - now)
             v.setViewVisibility(R.id.widget_live_dot, View.VISIBLE)
         } else {
-            v.setTextViewText(R.id.widget_time, "--:--")
-            v.setTextViewText(R.id.widget_detail, "NO ALARM SET")
+            time = "--:--"
+            detail = "NO ALARM SET"
             v.setViewVisibility(R.id.widget_live_dot, View.GONE)
         }
+
+        text(R.id.widget_logo, "c\u00B3", display, 22f, WHITE)
+        text(R.id.widget_label, "NEXT ALARM", bodyMedium, 10f, MUTED, 0.12f)
+        text(R.id.widget_time, time, display, 34f, WHITE, tnum = true)
+        text(R.id.widget_detail, detail, body, 11f, MUTED, 0.08f, maxPx)
+        text(R.id.widget_btn_calc, "CALC", bodyMedium, 11f, WHITE, 0.1f)
+        text(R.id.widget_btn_cal, "CAL", bodyMedium, 11f, WHITE, 0.1f)
+        text(R.id.widget_btn_timer, "TIMER", bodyMedium, 11f, WHITE, 0.1f)
+
         v.setOnClickPendingIntent(R.id.widget_time, launch(ctx, LaunchTargets.ALARM, 1))
         v.setOnClickPendingIntent(R.id.widget_detail, launch(ctx, LaunchTargets.ALARM, 1))
         v.setOnClickPendingIntent(R.id.widget_btn_calc, launch(ctx, LaunchTargets.CALC, 2))
@@ -70,6 +98,9 @@ class C3Widget : AppWidgetProvider() {
     }
 
     companion object {
+        private const val WHITE = 0xFFFFFFFF.toInt()
+        private const val MUTED = 0xFF8E8E93.toInt()
+
         /** Ask every placed widget to refresh (call after alarms change). No-op if none are placed. */
         fun requestUpdate(ctx: Context) {
             val app = ctx.applicationContext

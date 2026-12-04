@@ -16,8 +16,18 @@ Debug APK: `app/build/outputs/apk/debug/app-debug.apk`
 ```bash
 ./gradlew assembleRelease
 ```
-Output: `app/build/outputs/apk/release/`. It is **unsigned** unless these environment variables are set:
-`C3_KEYSTORE_PATH`, `C3_KEYSTORE_PASSWORD`, `C3_KEY_ALIAS`, `C3_KEY_PASSWORD`.
+Output: `app/build/outputs/apk/release/app-release.apk` (installable). Signing, in priority order:
+1. Your own key, if `C3_KEYSTORE_PATH`, `C3_KEYSTORE_PASSWORD`, `C3_KEY_ALIAS`, `C3_KEY_PASSWORD` are set.
+2. The bundled **dev key** `app/c3-dev.jks` (password `c3devkey`, alias `c3dev`). It is public, so it is for
+   sideloading/testing only, never the Play Store. Every build uses the same key, so updates install over each other.
+3. The Android debug key, if the dev key file is missing.
+
+Create your own key:
+```bash
+keytool -genkeypair -v -keystore my-release.jks -alias c3 -keyalg RSA -keysize 2048 -validity 36500
+base64 -w0 my-release.jks     # paste into the C3_KEYSTORE_BASE64 repository secret
+```
+Release builds use R8 (`isMinifyEnabled = true`). If a release build ever misbehaves, set it to `false` in `app/build.gradle.kts`.
 
 ### GitHub Actions
 `.github/workflows/android-ci.yml` runs on every push/PR: unit tests, debug build, release build, and uploads both APKs
@@ -36,7 +46,7 @@ Sizes are set in `Type.kt`. Without the files the app falls back to system Monos
 - **Scratchpad Ribbon** (persistent top bar): chips in hours / minutes / numbers / days. Tap = insert into the calculator
   (unit-converted), long-press = actions (insert, schedule block, remove). Saved in Room, so chips survive app kills.
 - **Calculator:** own expression parser (`+ − × ÷ % ( )`), `NUM | HRS | MIN` result modes, `DAYS` date offset, `PIN` to ribbon.
-  Expression/mode survive process death (`SavedStateHandle`).
+  The expression and mode are saved and restored even after swiping the app away from Recents.
 - **Clock:** Alarm (Room, exact alarms, full-screen ring, snooze/dismiss, re-armed after reboot), Stopwatch (laps, send to ribbon),
   Timer (foreground service, notification, backup alarm, send to ribbon).
 - **Calendar:** month grid, daily agenda, events with duration and rate/tag. Launch a timer from an event, pin its hours,
@@ -50,4 +60,4 @@ foreground service (timer), full-screen intent (alarm ring), boot completed (re-
 
 ## Known limits
 - A running timer or stopwatch is lost if Android kills the app process (alarms and chips are persisted).
-- Release builds are not minified (`isMinifyEnabled = false`) and release lint is off; run `./gradlew lintDebug` separately.
+- Release lint is off so it cannot block the APK; run `./gradlew lintDebug` separately.

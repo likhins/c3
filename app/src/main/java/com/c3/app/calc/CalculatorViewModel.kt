@@ -1,19 +1,26 @@
 package com.c3.app.calc
 
-import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import android.content.Context
+import androidx.lifecycle.AndroidViewModel
 import com.c3.app.scratchpad.ScratchpadChip
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Calculator state survives process death via [SavedStateHandle]. */
-class CalculatorViewModel(private val handle: SavedStateHandle) : ViewModel() {
+/**
+ * Calculator state is written to SharedPreferences on every change. (SavedStateHandle is not enough:
+ * swiping the app away from Recents is a user-initiated close and discards saved instance state.)
+ */
+class CalculatorViewModel(app: Application) : AndroidViewModel(app) {
+    private val prefs = app.getSharedPreferences("c3_calculator", Context.MODE_PRIVATE)
+
     private val _state = MutableStateFlow(
         CalcState(
-            expression = handle.get<String>(KEY_EXPR).orEmpty(),
-            mode = handle.get<String>(KEY_MODE)?.let { runCatching { TimeUnitMode.valueOf(it) }.getOrNull() } ?: TimeUnitMode.NUM,
-            dateMode = handle.get<Boolean>(KEY_DATE) ?: false,
+            expression = prefs.getString(KEY_EXPR, "").orEmpty(),
+            mode = prefs.getString(KEY_MODE, null)
+                ?.let { runCatching { TimeUnitMode.valueOf(it) }.getOrNull() } ?: TimeUnitMode.NUM,
+            dateMode = prefs.getBoolean(KEY_DATE, false),
         ),
     )
     val state: StateFlow<CalcState> = _state.asStateFlow()
@@ -21,9 +28,11 @@ class CalculatorViewModel(private val handle: SavedStateHandle) : ViewModel() {
     private fun change(f: (CalcState) -> CalcState) {
         val next = f(_state.value)
         _state.value = next
-        handle[KEY_EXPR] = next.expression
-        handle[KEY_MODE] = next.mode.name
-        handle[KEY_DATE] = next.dateMode
+        prefs.edit()
+            .putString(KEY_EXPR, next.expression)
+            .putString(KEY_MODE, next.mode.name)
+            .putBoolean(KEY_DATE, next.dateMode)
+            .apply()
     }
 
     fun press(key: String) = change { it.press(key) }
@@ -34,8 +43,8 @@ class CalculatorViewModel(private val handle: SavedStateHandle) : ViewModel() {
     fun insertChip(chip: ScratchpadChip) = change { it.insertValue(TimeMath.chipValueFor(chip, it.mode)) }
 
     private companion object {
-        const val KEY_EXPR = "calc_expr"
-        const val KEY_MODE = "calc_mode"
-        const val KEY_DATE = "calc_date"
+        const val KEY_EXPR = "expr"
+        const val KEY_MODE = "mode"
+        const val KEY_DATE = "date"
     }
 }

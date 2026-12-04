@@ -30,6 +30,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import com.c3.app.ui.components.AppearAnimated
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -168,6 +170,7 @@ private fun TimerPane(vm: TimerViewModel, onSend: (String, ClockFormat.RibbonVal
         RingReadout(
             progress = TimerLogic.progress(state, now),
             active = running,
+            animateProgress = true,
             primary = ClockFormat.timer(remaining),
             secondary = label,
             modifier = Modifier.widthIn(max = 260.dp).fillMaxWidth(),
@@ -251,7 +254,8 @@ private fun AlarmPane(vm: AlarmViewModel) {
                 Text("NO ALARMS · TAP + NEW", style = MaterialTheme.typography.labelMedium, color = c.muted)
             }
         } else {
-            alarms.forEach { alarm ->
+            alarms.forEachIndexed { index, alarm ->
+                key(alarm.id) { AppearAnimated(index) {
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -271,6 +275,7 @@ private fun AlarmPane(vm: AlarmViewModel) {
                     }
                     C3Switch(alarm.enabled) { vm.setEnabled(alarm, it) }
                 }
+                } }
             }
         }
     }

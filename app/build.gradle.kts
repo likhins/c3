@@ -19,7 +19,18 @@ android {
 
     // Optional release signing: set these env vars (CI does this from repository secrets).
     val keystorePath: String? = System.getenv("C3_KEYSTORE_PATH")
+    // Stable DEV key committed with the project so every CI/local release APK is installable and
+    // updatable. NOT for Play Store use: supply your own key via the env vars above for that.
+    val devKeystore = file("c3-dev.jks")
     signingConfigs {
+        if (devKeystore.exists()) {
+            create("dev") {
+                storeFile = devKeystore
+                storePassword = "c3devkey"
+                keyAlias = "c3dev"
+                keyPassword = "c3devkey"
+            }
+        }
         if (keystorePath != null) {
             create("release") {
                 storeFile = file(keystorePath)
@@ -33,8 +44,11 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
-            if (keystorePath != null) signingConfig = signingConfigs.getByName("release")
+            // R8 makes Compose noticeably smoother. If a release build ever misbehaves, set this to false.
+            isMinifyEnabled = true
+            signingConfig = signingConfigs.findByName("release")
+                ?: signingConfigs.findByName("dev")
+                ?: signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

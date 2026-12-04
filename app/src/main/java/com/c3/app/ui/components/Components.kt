@@ -1,9 +1,20 @@
 package com.c3.app.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,6 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,6 +33,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
@@ -31,6 +45,36 @@ fun Modifier.c3Card(): Modifier {
     val c = C3.colors
     val shape = RoundedCornerShape(20.dp)
     return this.clip(shape).background(c.card, shape).border(1.dp, c.border, shape)
+}
+
+/** Springy "squish" while pressed: the tactile feel used on keys, pills and bars (no ripple). */
+@Composable
+fun Modifier.pressScale(source: MutableInteractionSource, pressedScale: Float = 0.94f): Modifier {
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) pressedScale else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+        label = "pressScale",
+    )
+    return this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+/** Fades and slides content up the first time it appears; [index] staggers a list. */
+@Composable
+fun AppearAnimated(index: Int = 0, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val state = remember { MutableTransitionState(false).apply { targetState = true } }
+    val delay = index.coerceAtMost(8) * 40
+    AnimatedVisibility(
+        visibleState = state,
+        modifier = modifier,
+        enter = fadeIn(tween(240, delayMillis = delay)) +
+            slideInVertically(tween(320, delayMillis = delay, easing = FastOutSlowInEasing)) { it / 8 },
+    ) {
+        content()
+    }
 }
 
 /** Dotted horizontal divider (dash path effect + round caps = dot-matrix look). */
@@ -49,17 +93,19 @@ fun DotDivider(modifier: Modifier = Modifier, color: Color = C3.colors.border) {
     }
 }
 
-/** Capsule outline button with haptic tick. Filled when [filled]. */
+/** Capsule outline button with haptic tick and press squish. Filled when [filled]. */
 @Composable
 fun C3PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, filled: Boolean = false) {
     val c = C3.colors
     val haptic = LocalHapticFeedback.current
+    val source = remember { MutableInteractionSource() }
     Box(
         modifier
+            .pressScale(source)
             .clip(CircleShape)
             .background(if (filled) c.text else c.card, CircleShape)
             .border(1.dp, if (filled) c.text else c.border, CircleShape)
-            .clickable {
+            .clickable(interactionSource = source, indication = null) {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
             }

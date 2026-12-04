@@ -1,5 +1,19 @@
 package com.c3.app.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.plus
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.key
+import com.c3.app.ui.components.AppearAnimated
+import com.c3.app.ui.components.pressScale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -99,20 +113,31 @@ fun CalendarScreen(
             }
         }
         Spacer(Modifier.height(4.dp))
-        CalendarMath.monthGrid(month).chunked(7).forEach { week ->
-            Row(Modifier.fillMaxWidth()) {
-                week.forEach { date ->
-                    DayCell(
-                        date = date,
-                        selected = date == selected,
-                        isToday = date == today,
-                        hasEvents = date != null && date.toString() in eventDates,
-                        onClick = { date?.let(vm::select) },
-                    )
+        AnimatedContent(
+            targetState = month,
+            transitionSpec = {
+                val fwd = targetState > initialState
+                (slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { if (fwd) it / 4 else -it / 4 } + fadeIn(tween(220))) togetherWith
+                    (slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { if (fwd) -it / 4 else it / 4 } + fadeOut(tween(140)))
+            },
+            label = "monthGrid",
+        ) { m ->
+            Column {
+                CalendarMath.monthGrid(m).chunked(7).forEach { week ->
+                    Row(Modifier.fillMaxWidth()) {
+                        week.forEach { date ->
+                            DayCell(
+                                date = date,
+                                selected = date == selected,
+                                isToday = date == today,
+                                hasEvents = date != null && date.toString() in eventDates,
+                                onClick = { date?.let(vm::select) },
+                            )
+                        }
+                    }
                 }
             }
         }
-
         Spacer(Modifier.height(12.dp))
         DotDivider()
         Spacer(Modifier.height(12.dp))
@@ -138,9 +163,13 @@ fun CalendarScreen(
             }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                events.forEach { e ->
+                events.forEachIndexed { index, e ->
                     val live = selected == today && nowMinutes >= e.startMinutes && nowMinutes < e.startMinutes + e.durationMinutes
-                    EventRow(e, live, onEdit = { editing = e }, onPin = { onPinHours(e) }, onLaunch = { onLaunchTimer(e) })
+                    key(e.id) {
+                        AppearAnimated(index) {
+                            EventRow(e, live, onEdit = { editing = e }, onPin = { onPinHours(e) }, onLaunch = { onLaunchTimer(e) })
+                        }
+                    }
                 }
             }
         }
@@ -165,28 +194,32 @@ private fun RowScope.DayCell(date: LocalDate?, selected: Boolean, isToday: Boole
         Spacer(Modifier.weight(1f).aspectRatio(1f))
         return
     }
-    val dot = when {
-        selected -> c.accent
-        hasEvents -> c.muted
-        else -> Color.Transparent
-    }
-    val shape = CircleShape
+    val fill by animateColorAsState(if (selected) c.text else Color.Transparent, tween(200), label = "dayFill")
+    val numberColor by animateColorAsState(if (selected) c.canvas else c.text, tween(200), label = "dayNumber")
+    val dot by animateColorAsState(
+        when {
+            selected -> c.accent
+            hasEvents -> c.muted
+            else -> Color.Transparent
+        },
+        tween(200),
+        label = "dayDot",
+    )
+    val source = remember { MutableInteractionSource() }
     Column(
         Modifier
             .weight(1f)
             .aspectRatio(1f)
             .padding(2.dp)
-            .clip(shape)
-            .then(
-                if (selected) Modifier.background(c.text, shape)
-                else if (isToday) Modifier.border(1.dp, c.muted, shape)
-                else Modifier,
-            )
-            .clickable(onClick = onClick),
+            .pressScale(source, 0.88f)
+            .clip(CircleShape)
+            .background(fill, CircleShape)
+            .then(if (isToday && !selected) Modifier.border(1.dp, c.muted, CircleShape) else Modifier)
+            .clickable(interactionSource = source, indication = null, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.labelLarge, color = if (selected) c.canvas else c.text)
+        Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.labelLarge, color = numberColor)
         Box(Modifier.padding(top = 2.dp).size(4.dp).background(dot, CircleShape))
     }
 }
