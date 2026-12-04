@@ -9,7 +9,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.plus
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.key
 import com.c3.app.ui.components.AppearAnimated
