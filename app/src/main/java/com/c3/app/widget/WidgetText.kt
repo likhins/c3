@@ -15,6 +15,12 @@ import kotlin.math.ceil
  * bitmaps with the app's own typefaces and shown through ImageViews.
  */
 object WidgetText {
+    private fun paint(ctx: Context, typeface: Typeface, sizeSp: Float, color: Int) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.typeface = typeface
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sizeSp, ctx.resources.displayMetrics)
+        this.color = color
+    }
+
     fun render(
         ctx: Context,
         text: String,
@@ -25,11 +31,7 @@ object WidgetText {
         maxWidthPx: Int = Int.MAX_VALUE,
         tabularDigits: Boolean = false,
     ): Bitmap {
-        val dm = ctx.resources.displayMetrics
-        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.typeface = typeface
-            textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sizeSp, dm)
-            this.color = color
+        val paint = paint(ctx, typeface, sizeSp, color).apply {
             letterSpacing = letterSpacingEm
             if (tabularDigits) fontFeatureSettings = "tnum"
         }
@@ -39,6 +41,30 @@ object WidgetText {
         val h = ceil(fm.descent - fm.ascent).toInt().coerceAtLeast(1)
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         Canvas(bmp).drawText(shown, 0f, -fm.ascent, paint)
+        return bmp
+    }
+
+    /** Two colours on one baseline, e.g. the white "c" and red "³" of the logo. */
+    fun renderTwoTone(
+        ctx: Context,
+        first: String,
+        firstColor: Int,
+        second: String,
+        secondColor: Int,
+        typeface: Typeface,
+        sizeSp: Float,
+    ): Bitmap {
+        val p1 = paint(ctx, typeface, sizeSp, firstColor)
+        val p2 = paint(ctx, typeface, sizeSp, secondColor)
+        val w1 = p1.measureText(first)
+        val w2 = p2.measureText(second)
+        val fm = p1.fontMetrics
+        val w = ceil(w1 + w2).toInt().coerceAtLeast(1)
+        val h = ceil(fm.descent - fm.ascent).toInt().coerceAtLeast(1)
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.drawText(first, 0f, -fm.ascent, p1)
+        canvas.drawText(second, w1, -fm.ascent, p2)
         return bmp
     }
 }

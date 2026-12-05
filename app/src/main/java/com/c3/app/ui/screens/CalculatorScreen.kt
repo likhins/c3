@@ -85,6 +85,7 @@ import com.c3.app.ui.components.AppearAnimated
 import com.c3.app.ui.components.C3PillButton
 import com.c3.app.ui.components.C3Segmented
 import com.c3.app.ui.components.DotDivider
+import com.c3.app.ui.components.MorphText
 import com.c3.app.ui.components.c3Card
 import com.c3.app.ui.components.fadingEdges
 import com.c3.app.ui.components.pressScale
@@ -230,7 +231,6 @@ private fun DisplayCard(
         primary.length <= 14 -> 32f
         else -> 24f
     } * (if (landscape) 0.8f else 1f)
-    val size by animateFloatAsState(targetSize, tween(160), label = "readoutSize")
 
     Box(modifier.fillMaxWidth().c3Card().heightIn(min = if (landscape) 110.dp else 190.dp)) {
         Row(
@@ -247,27 +247,14 @@ private fun DisplayCard(
         ) {
             AnimatedExpression(state.expression)
             Spacer(Modifier.height(4.dp))
-            // The result glides in with a left-slide as it changes.
-            AnimatedContent(
-                targetState = primary,
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.CenterEnd,
-                transitionSpec = {
-                    (slideInHorizontally(tween<IntOffset>(200, easing = FastOutSlowInEasing)) { it / 3 } + fadeIn(tween(160))) togetherWith
-                        (slideOutHorizontally(tween<IntOffset>(160, easing = FastOutSlowInEasing)) { -it / 3 } + fadeOut(tween(120)))
-                },
-                label = "result",
-            ) { text ->
-                Text(
-                    text,
-                    style = MaterialTheme.typography.displayLarge.copy(fontSize = size.sp),
-                    color = c.text,
-                    textAlign = TextAlign.End,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            // The result morphs from the old value to the new one (Manim-style glyph transform).
+            MorphText(
+                text = primary,
+                sizeSp = targetSize,
+                maxSizeSp = if (landscape) 38.4f else 48f,
+                style = MaterialTheme.typography.displayLarge,
+                color = c.text,
+            )
             Spacer(Modifier.height(4.dp))
             Text(secondary ?: " ", style = MaterialTheme.typography.labelMedium, color = c.muted)
             if (dateLine != null) {

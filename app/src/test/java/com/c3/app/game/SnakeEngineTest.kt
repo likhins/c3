@@ -37,9 +37,32 @@ class SnakeEngineTest {
         assertTrue(s.alive)
     }
 
-    @Test fun wallKills() {
-        val s = Snake.step(state(listOf(Point(9, 5), Point(8, 5), Point(7, 5))), rnd)
-        assertFalse(s.alive)
+    @Test fun wrapsAroundEveryEdge() {
+        val right = Snake.step(state(listOf(Point(9, 5), Point(8, 5), Point(7, 5))), rnd)
+        assertTrue(right.alive)
+        assertEquals(Point(0, 5), right.snake.first())
+
+        val left = Snake.step(
+            state(listOf(Point(0, 5), Point(1, 5), Point(2, 5)), dir = Dir.LEFT), rnd,
+        )
+        assertTrue(left.alive)
+        assertEquals(Point(9, 5), left.snake.first())
+
+        val up = Snake.step(state(listOf(Point(5, 0), Point(5, 1), Point(5, 2)), dir = Dir.UP), rnd)
+        assertTrue(up.alive)
+        assertEquals(Point(5, 9), up.snake.first())
+
+        val down = Snake.step(state(listOf(Point(5, 9), Point(5, 8), Point(5, 7)), dir = Dir.DOWN), rnd)
+        assertTrue(down.alive)
+        assertEquals(Point(5, 0), down.snake.first())
+    }
+
+    @Test fun eatingAcrossTheEdgeWorks() {
+        val s = Snake.step(
+            state(listOf(Point(9, 5), Point(8, 5), Point(7, 5)), food = Point(0, 5)), rnd,
+        )
+        assertEquals(4, s.snake.size)
+        assertEquals(1, s.score)
     }
 
     @Test fun selfCollisionKills() {

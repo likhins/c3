@@ -43,8 +43,8 @@ object Snake {
         if (!s.alive) return s
         val d = s.pending
         val head = s.snake.first()
-        val next = Point(head.x + d.dx, head.y + d.dy)
-        if (next.x !in 0 until s.cols || next.y !in 0 until s.rows) return s.copy(alive = false)
+        // classic Nokia rules: leaving one edge brings the snake back in on the opposite edge
+        val next = Point(Math.floorMod(head.x + d.dx, s.cols), Math.floorMod(head.y + d.dy, s.rows))
 
         val eating = next == s.food
         // when not eating the tail moves away, so the head may legally enter the tail's cell

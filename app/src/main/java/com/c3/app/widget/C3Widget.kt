@@ -74,7 +74,8 @@ class C3Widget : AppWidgetProvider() {
             v.setViewVisibility(R.id.widget_live_dot, View.GONE)
         }
 
-        text(R.id.widget_logo, "c\u00B3", display, 22f, WHITE)
+        v.setImageViewBitmap(R.id.widget_logo, WidgetText.renderTwoTone(ctx, "c", WHITE, "\u00B3", RED, display, 22f))
+        v.setCharSequence(R.id.widget_logo, "setContentDescription", "c3")
         text(R.id.widget_label, "NEXT ALARM", bodyMedium, 10f, MUTED, 0.12f)
         text(R.id.widget_time, time, display, 34f, WHITE, tnum = true)
         text(R.id.widget_detail, detail, body, 11f, MUTED, 0.08f, maxPx)
@@ -99,6 +100,7 @@ class C3Widget : AppWidgetProvider() {
 
     companion object {
         private const val WHITE = 0xFFFFFFFF.toInt()
+        private const val RED = 0xFFD71921.toInt()
         private const val MUTED = 0xFF8E8E93.toInt()
 
         /** Ask every placed widget to refresh (call after alarms change). No-op if none are placed. */

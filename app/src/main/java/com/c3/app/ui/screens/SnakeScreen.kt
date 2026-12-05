@@ -2,6 +2,7 @@ package com.c3.app.ui.screens
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -10,6 +11,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -60,7 +62,12 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.random.Random
 
-/** Easter egg (long-press the c³ logo): a minimalist dot-matrix Snake. Swipe to steer, tap to start/pause. */
+private enum class Phase { READY, RUNNING, PAUSED, OVER }
+
+/**
+ * Easter egg (long-press the c³ logo): a minimalist dot-matrix Snake with classic wrap-around edges.
+ * Swipe to steer, tap to start/pause. The header shows the start hint first and the best score once playing.
+ */
 @Composable
 fun SnakeScreen(onExit: () -> Unit) {
     val c = C3.colors
@@ -68,6 +75,7 @@ fun SnakeScreen(onExit: () -> Unit) {
     val prefs = remember { ctx.getSharedPreferences("c3_snake", Context.MODE_PRIVATE) }
     var best by remember { mutableIntStateOf(prefs.getInt("best", 0)) }
     var score by remember { mutableIntStateOf(0) }
+    var phase by remember { mutableStateOf(Phase.READY) }
     BackHandler(onBack = onExit)
 
     Column(
@@ -84,9 +92,20 @@ fun SnakeScreen(onExit: () -> Unit) {
                 Text("SNAKE", style = MaterialTheme.typography.labelSmall, color = c.muted)
                 Text("%03d".format(Locale.ROOT, score), style = MaterialTheme.typography.displayMedium, color = c.text)
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text("BEST", style = MaterialTheme.typography.labelSmall, color = c.muted)
-                Text("%03d".format(Locale.ROOT, best), style = MaterialTheme.typography.headlineSmall, color = c.muted)
+            AnimatedContent(
+                targetState = phase == Phase.READY,
+                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
+                label = "hintOrBest",
+            ) { ready ->
+                Column(horizontalAlignment = Alignment.End) {
+                    if (ready) {
+                        Text("TAP TO START", style = MaterialTheme.typography.labelLarge, color = c.text)
+                        Text("SWIPE TO STEER", style = MaterialTheme.typography.labelSmall, color = c.muted)
+                    } else {
+                        Text("BEST", style = MaterialTheme.typography.labelSmall, color = c.muted)
+                        Text("%03d".format(Locale.ROOT, best), style = MaterialTheme.typography.headlineSmall, color = c.muted)
+                    }
+                }
             }
             C3PillButton("EXIT", onExit)
         }
@@ -98,6 +117,7 @@ fun SnakeScreen(onExit: () -> Unit) {
                 cols = cols,
                 rows = rows,
                 onScore = { score = it },
+                onPhase = { phase = it },
                 onGameOver = { s ->
                     if (s > best) {
                         best = s
@@ -109,16 +129,15 @@ fun SnakeScreen(onExit: () -> Unit) {
     }
 }
 
-private enum class Phase { READY, RUNNING, PAUSED, OVER }
-
 @Composable
-private fun SnakeField(cols: Int, rows: Int, onScore: (Int) -> Unit, onGameOver: (Int) -> Unit) {
+private fun SnakeField(cols: Int, rows: Int, onScore: (Int) -> Unit, onPhase: (Phase) -> Unit, onGameOver: (Int) -> Unit) {
     val c = C3.colors
     val haptic = LocalHapticFeedback.current
     val random = remember { Random(System.nanoTime()) }
     var state by remember(cols, rows) { mutableStateOf(Snake.initial(cols, rows, random)) }
     var phase by remember(cols, rows) { mutableStateOf(Phase.READY) }
     LaunchedEffect(cols, rows) { onScore(0) }
+    LaunchedEffect(phase) { onPhase(phase) }
 
     val pulse by rememberInfiniteTransition(label = "food").animateFloat(
         initialValue = 0.75f,
@@ -215,26 +234,19 @@ private fun SnakeField(cols: Int, rows: Int, onScore: (Int) -> Unit, onGameOver:
             drawCircle(food, radius = cell * 0.36f * pulse, center = center(state.food))
         }
         AnimatedVisibility(
-            visible = phase != Phase.RUNNING,
+            visible = phase == Phase.PAUSED || phase == Phase.OVER,
             enter = fadeIn(tween(200)),
             exit = fadeOut(tween(150)),
             modifier = Modifier.align(Alignment.Center),
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                when (phase) {
-                    Phase.OVER -> {
-                        Text("GAME OVER", style = MaterialTheme.typography.headlineMedium, color = c.text)
-                        Text("SCORE ${state.score}", style = MaterialTheme.typography.labelLarge, color = c.accent)
-                        Text("TAP TO RETRY", style = MaterialTheme.typography.labelSmall, color = c.muted)
-                    }
-                    Phase.PAUSED -> {
-                        Text("PAUSED", style = MaterialTheme.typography.headlineMedium, color = c.text)
-                        Text("TAP TO RESUME", style = MaterialTheme.typography.labelSmall, color = c.muted)
-                    }
-                    else -> {
-                        Text("TAP TO START", style = MaterialTheme.typography.headlineMedium, color = c.text)
-                        Text("SWIPE TO STEER", style = MaterialTheme.typography.labelSmall, color = c.muted)
-                    }
+                if (phase == Phase.OVER) {
+                    Text("GAME OVER", style = MaterialTheme.typography.headlineMedium, color = c.text)
+                    Text("SCORE ${state.score}", style = MaterialTheme.typography.labelLarge, color = c.accent)
+                    Text("TAP TO RETRY", style = MaterialTheme.typography.labelSmall, color = c.muted)
+                } else {
+                    Text("PAUSED", style = MaterialTheme.typography.headlineMedium, color = c.text)
+                    Text("TAP TO RESUME", style = MaterialTheme.typography.labelSmall, color = c.muted)
                 }
             }
         }
