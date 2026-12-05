@@ -1,6 +1,7 @@
 package com.c3.app.scratchpad
 
 import android.content.Context
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Insert
@@ -18,6 +19,7 @@ data class ScratchpadChipEntity(
     val label: String,
     val numericValue: Double,
     val unit: String,
+    @ColumnInfo(defaultValue = "") val fullLabel: String = "",
 )
 
 @Dao
@@ -45,13 +47,20 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
-fun ScratchpadChip.toEntity() = ScratchpadChipEntity(id, label, numericValue, unit.name)
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `scratchpad_chips` ADD COLUMN `fullLabel` TEXT NOT NULL DEFAULT ''")
+    }
+}
+
+fun ScratchpadChip.toEntity() = ScratchpadChipEntity(id, label, numericValue, unit.name, fullLabel)
 
 fun ScratchpadChipEntity.toChip() = ScratchpadChip(
     id = id,
     label = label,
     numericValue = numericValue,
     unit = runCatching { ChipUnit.valueOf(unit) }.getOrDefault(ChipUnit.NUMBER),
+    fullLabel = fullLabel,
 )
 
 fun List<ScratchpadChipEntity>.toState(): ScratchpadState {

@@ -45,7 +45,8 @@ Sizes are set in `Type.kt`. Without the files the app falls back to system Monos
 ## Features
 - **Scratchpad Ribbon** (persistent top bar): chips in hours / minutes / numbers / days. Tap = insert into the calculator
   (unit-converted), long-press = actions (insert, schedule block, remove). Saved in Room, so chips survive app kills.
-- **Calculator:** own expression parser (`+ − × ÷ % ( )`), `NUM | HRS | MIN` result modes, `DAYS` date offset, `PIN` to ribbon.
+- **Calculator:** typed characters glide in from the right while the others slide left; the result slides in with a left-slide. A History panel (clock icon) opens with a horizontal pan. Rotating to landscape, or tapping `SCI`, shows the scientific keypad (sin/cos/tan, inverses, ln/log, powers, roots, factorial, π, e, DEG/RAD).
+- **Calculator (basics):** own expression parser (`+ − × ÷ % ( )`), `NUM | HRS | MIN` result modes, `DAYS` date offset, `PIN` to ribbon.
   The expression and mode are saved and restored even after swiping the app away from Recents.
 - **Clock:** Alarm (Room, exact alarms, full-screen ring, snooze/dismiss, re-armed after reboot), Stopwatch (laps, send to ribbon),
   Timer (foreground service, notification, backup alarm, send to ribbon).
@@ -61,3 +62,6 @@ foreground service (timer), full-screen intent (alarm ring), boot completed (re-
 ## Known limits
 - A running timer or stopwatch is lost if Android kills the app process (alarms and chips are persisted).
 - Release lint is off so it cannot block the APK; run `./gradlew lintDebug` separately.
+
+## Easter egg
+Long-press the `c³` logo for a minimalist dot-matrix Snake (swipe to steer, tap to start/pause).

@@ -12,7 +12,11 @@ data class ScratchpadChip(
     val label: String,
     val numericValue: Double,
     val unit: ChipUnit,
+    /** Untruncated name (e.g. the calendar event title); [label] is the short ribbon text. */
+    val fullLabel: String = "",
 ) {
+    fun fullTitle(): String = fullLabel.ifBlank { label }
+
     fun displayValue(): String {
         val n = formatNumber(numericValue)
         return if (unit.symbol.isEmpty()) n else "$n ${unit.symbol}"
@@ -30,8 +34,8 @@ data class ScratchpadState(
     val chips: List<ScratchpadChip> = emptyList(),
     val nextId: Long = 1L,
 ) {
-    fun add(label: String, value: Double, unit: ChipUnit): ScratchpadState =
-        copy(chips = chips + ScratchpadChip(nextId, label, value, unit), nextId = nextId + 1)
+    fun add(label: String, value: Double, unit: ChipUnit, fullLabel: String = ""): ScratchpadState =
+        copy(chips = chips + ScratchpadChip(nextId, label, value, unit, fullLabel), nextId = nextId + 1)
 
     fun remove(id: Long): ScratchpadState = copy(chips = chips.filterNot { it.id == id })
 

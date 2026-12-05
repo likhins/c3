@@ -26,21 +26,8 @@ class ScratchpadViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun addChip(label: String, value: Double, unit: ChipUnit) =
-        _state.update { it.add(label, value, unit) }
+    fun addChip(label: String, value: Double, unit: ChipUnit, fullLabel: String = "") =
+        _state.update { it.add(label, value, unit, fullLabel) }
 
     fun removeChip(id: Long) = _state.update { it.remove(id) }
-    fun removeLast() = _state.update { it.removeLast() }
-    fun clear() = _state.update { it.clear() }
-
-    /** Debug seeding. */
-    fun addSeed(unit: ChipUnit) = _state.update { s ->
-        val (label, value) = when (unit) {
-            ChipUnit.HOURS -> "FOCUS" to 2.5
-            ChipUnit.MINUTES -> "BREAK" to 45.0
-            ChipUnit.NUMBER -> "RATE" to 50.0
-            ChipUnit.DATE_DAYS -> "DUE" to 7.0
-        }
-        s.add(label, value, unit)
-    }
 }

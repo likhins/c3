@@ -13,6 +13,7 @@ import com.c3.app.calendar.EventDao
 import com.c3.app.calendar.EventEntity
 import com.c3.app.calendar.MIGRATION_1_2
 import com.c3.app.scratchpad.MIGRATION_2_3
+import com.c3.app.scratchpad.MIGRATION_3_4
 import com.c3.app.scratchpad.ScratchpadChipEntity
 import com.c3.app.scratchpad.ScratchpadDao
 import android.content.Context
@@ -49,7 +50,7 @@ interface AlarmDao {
     suspend fun setEnabled(id: Long, enabled: Boolean)
 }
 
-@Database(entities = [AlarmEntity::class, EventEntity::class, ScratchpadChipEntity::class], version = 3, exportSchema = false)
+@Database(entities = [AlarmEntity::class, EventEntity::class, ScratchpadChipEntity::class], version = 4, exportSchema = false)
 abstract class C3Database : RoomDatabase() {
     abstract fun alarmDao(): AlarmDao
     abstract fun eventDao(): EventDao
@@ -60,7 +61,7 @@ abstract class C3Database : RoomDatabase() {
 
         fun get(context: Context): C3Database = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, C3Database::class.java, "c3.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
         }
     }
 }
