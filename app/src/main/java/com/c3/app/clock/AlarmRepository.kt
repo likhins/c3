@@ -32,6 +32,12 @@ class AlarmRepository(context: Context) {
         C3Widget.requestUpdate(app)
     }
 
+    suspend fun deleteMany(ids: List<Long>) {
+        ids.forEach { scheduler.cancel(it) }
+        dao.deleteMany(ids)
+        C3Widget.requestUpdate(app)
+    }
+
     /** After an alarm rings: one-time alarms switch off, repeating ones schedule the next day. */
     suspend fun afterFire(alarm: AlarmEntity) {
         if (alarm.daysMask == 0) dao.setEnabled(alarm.id, false) else scheduler.schedule(alarm)

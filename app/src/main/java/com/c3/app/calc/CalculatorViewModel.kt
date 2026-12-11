@@ -47,6 +47,16 @@ class CalculatorViewModel(app: Application) : AndroidViewModel(app) {
         if (v == null) s else s.insertValue(v)
     }
 
+    private val _historyOpen = MutableStateFlow(false)
+    val historyOpen: StateFlow<Boolean> = _historyOpen.asStateFlow()
+    fun setHistoryOpen(open: Boolean) { _historyOpen.value = open }
+
+    fun deleteHistory(keys: Set<String>) {
+        val next = _history.value.filterNot { it.key in keys }
+        _history.value = next
+        prefs.edit().putString(KEY_HISTORY, HistoryCodec.encode(next)).apply()
+    }
+
     fun clearHistory() {
         _history.value = emptyList()
         prefs.edit().remove(KEY_HISTORY).apply()

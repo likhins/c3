@@ -5,11 +5,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
-import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -31,6 +27,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,19 +38,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavBackStackEntry
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
 import com.c3.app.LaunchTargets
 import com.c3.app.calc.CalculatorViewModel
 import com.c3.app.calendar.CalendarMath
@@ -78,27 +74,17 @@ import com.c3.app.ui.screens.EventSheet
 import com.c3.app.ui.screens.SnakeScreen
 import com.c3.app.ui.theme.C3
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlin.math.absoluteValue
 
 private const val CLOCK_TAB_TIMER = 2
+private const val TAB_COUNT = 3
 
-private fun tabIndex(route: String?) = Destination.entries.indexOfFirst { it.route == route }
-
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.forward(): Boolean =
-    tabIndex(targetState.destination.route) >= tabIndex(initialState.destination.route)
-
-/** Tabs slide in the direction of travel with a soft fade (premium, but quick). */
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.tabEnter(): EnterTransition {
-    val dir = if (forward()) AnimatedContentTransitionScope.SlideDirection.Start else AnimatedContentTransitionScope.SlideDirection.End
-    return slideIntoContainer(dir, tween(300, easing = FastOutSlowInEasing)) { it / 6 } + fadeIn(tween(240))
-}
-
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.tabExit(): ExitTransition {
-    val dir = if (forward()) AnimatedContentTransitionScope.SlideDirection.Start else AnimatedContentTransitionScope.SlideDirection.End
-    return slideOutOfContainer(dir, tween(300, easing = FastOutSlowInEasing)) { it / 6 } + fadeOut(tween(160))
-}
+/** Page 0 of the looping pager sits at a multiple of 3, so page % 3 is the tab (Calc, Cal, Clock). */
+private const val START_PAGE = (Int.MAX_VALUE / 2 / TAB_COUNT) * TAB_COUNT
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -109,9 +95,8 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 @Composable
 fun C3App(launchTarget: String? = null, onLaunchTargetConsumed: () -> Unit = {}) {
     val c = C3.colors
-    val nav = rememberNavController()
-    // Shared VMs. The app has a single navigation graph, so activity scope has the same lifetime
-    // as "scoped to the main graph" and lets the ribbon (outside the NavHost) share them.
+    // Shared VMs. The app has a single screen stack, so activity scope lets the ribbon (outside the
+    // pager) share them with every tab.
     val vm: ScratchpadViewModel = viewModel()
     val calcVm: CalculatorViewModel = viewModel()
     val stopwatchVm: StopwatchViewModel = viewModel()
@@ -125,20 +110,29 @@ fun C3App(launchTarget: String? = null, onLaunchTargetConsumed: () -> Unit = {})
     var scheduleDraft by remember { mutableStateOf<EventEntity?>(null) }
     var showSnake by rememberSaveable { mutableStateOf(false) }
     var sciLock by rememberSaveable { mutableStateOf(false) }
-    val route = nav.currentBackStackEntryAsState().value?.destination?.route
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val activity = LocalContext.current.findActivity()
     val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+
+    // Swipe sideways between Calc -> Cal -> Clock and around again, in both directions.
+    val pagerState = rememberPagerState(initialPage = START_PAGE) { Int.MAX_VALUE }
+    val route = Destination.entries[Math.floorMod(pagerState.currentPage, TAB_COUNT)].route
 
     val navigateTo: (Destination) -> Unit = { d ->
-        nav.navigate(d.route) {
-            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-            launchSingleTop = true
-            restoreState = true
+        scope.launch {
+            val current = Math.floorMod(pagerState.currentPage, TAB_COUNT)
+            val diff = Math.floorMod(d.ordinal - current, TAB_COUNT)
+            if (diff != 0) pagerState.animateScrollToPage(pagerState.currentPage + if (diff == 1) 1 else -1)
+        }
+    }
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.drop(1).collect {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
     }
 
-    // SCI / PORTRAIT button: in portrait it locks the screen to landscape (scientific keypad);
+    // STD / SCI switch: in portrait it locks the screen to landscape (scientific keypad);
     // in landscape it rotates back to portrait and then hands rotation back to the sensor.
     val toggleOrientation: () -> Unit = {
         if (landscape) {
@@ -157,7 +151,7 @@ fun C3App(launchTarget: String? = null, onLaunchTargetConsumed: () -> Unit = {})
     }
     // The landscape lock belongs to the calculator: leaving it releases rotation.
     LaunchedEffect(route) {
-        if (sciLock && route != null && route != Destination.CALC.route) {
+        if (sciLock && route != Destination.CALC.route) {
             sciLock = false
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
@@ -217,48 +211,57 @@ fun C3App(launchTarget: String? = null, onLaunchTargetConsumed: () -> Unit = {})
                 },
                 bottomBar = { if (!landscape) C3BottomBar(current = route, onSelect = navigateTo) },
             ) { inner ->
-                NavHost(
-                    navController = nav,
-                    startDestination = Destination.CALC.route,
+                HorizontalPager(
+                    state = pagerState,
                     modifier = Modifier
                         .padding(inner)
                         .then(if (landscape) Modifier.navigationBarsPadding() else Modifier),
-                    enterTransition = { tabEnter() },
-                    exitTransition = { tabExit() },
-                    popEnterTransition = { tabEnter() },
-                    popExitTransition = { tabExit() },
-                ) {
-                    composable(Destination.CALC.route) {
-                        CalculatorScreen(
-                            vm = calcVm,
-                            onPin = { value -> vm.addChip("RESULT", value, ChipUnit.NUMBER) },
-                            onToggleOrientation = toggleOrientation,
-                        )
-                    }
-                    composable(Destination.CAL.route) {
-                        CalendarScreen(
-                            vm = calendarVm,
-                            // Calendar -> Clock: preload the timer with the event's exact duration and open it.
-                            onLaunchTimer = { e ->
-                                timerVm.prepare(e.durationMinutes * 60_000L)
-                                clockTabVm.select(CLOCK_TAB_TIMER)
-                                navigateTo(Destination.CLOCK)
+                    beyondViewportPageCount = 1,
+                ) { page ->
+                    // pages fade and shrink slightly as they slide away (read at layer time: no recomposition per frame)
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                val away = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
+                                    .absoluteValue.coerceIn(0f, 1f)
+                                alpha = 1f - 0.35f * away
+                                val s = 1f - 0.04f * away
+                                scaleX = s
+                                scaleY = s
                             },
-                            // Calendar -> Scratchpad: pin the event's hours (short label on the chip, full title kept).
-                            onPinHours = { e ->
-                                vm.addChip(
-                                    CalendarMath.chipLabel(e.title),
-                                    CalendarMath.hours(e.durationMinutes),
-                                    ChipUnit.HOURS,
-                                    fullLabel = e.title,
-                                )
-                            },
-                        )
-                    }
-                    composable(Destination.CLOCK.route) {
-                        ClockScreen(stopwatchVm, timerVm, alarmVm, clockTabVm) { label, values ->
-                            vm.addChip(label, values.hours, ChipUnit.HOURS)
-                            vm.addChip(label, values.minutes, ChipUnit.MINUTES)
+                    ) {
+                        when (Math.floorMod(page, TAB_COUNT)) {
+                            0 -> CalculatorScreen(
+                                vm = calcVm,
+                                onPin = { value -> vm.addChip("RESULT", value, ChipUnit.NUMBER) },
+                                onToggleOrientation = toggleOrientation,
+                            )
+                            1 -> CalendarScreen(
+                                vm = calendarVm,
+                                // Calendar -> Clock: preload the timer with the event's exact duration and open it.
+                                onLaunchTimer = { e ->
+                                    timerVm.prepare(e.durationMinutes * 60_000L)
+                                    clockTabVm.select(CLOCK_TAB_TIMER)
+                                    navigateTo(Destination.CLOCK)
+                                },
+                                // Calendar -> Scratchpad: pin the event's hours (short label on the chip, full title kept,
+                                // and a link back to the event so deleting it unpins the chip).
+                                onPinHours = { e ->
+                                    vm.addChip(
+                                        CalendarMath.chipLabel(e.title),
+                                        CalendarMath.hours(e.durationMinutes),
+                                        ChipUnit.HOURS,
+                                        fullLabel = e.title,
+                                        sourceId = "event:${e.id}",
+                                    )
+                                },
+                                onEventsDeleted = { ids -> vm.removeChipsBySource(ids.map { "event:$it" }) },
+                            )
+                            else -> ClockScreen(stopwatchVm, timerVm, alarmVm, clockTabVm) { label, values ->
+                                vm.addChip(label, values.hours, ChipUnit.HOURS)
+                                vm.addChip(label, values.minutes, ChipUnit.MINUTES)
+                            }
                         }
                     }
                 }
@@ -280,7 +283,7 @@ fun C3App(launchTarget: String? = null, onLaunchTargetConsumed: () -> Unit = {})
         ChipNoteSheet(
             chip = chip,
             onRename = { vm.renameChip(chip.id, it) },
-            // Calculator -> Calendar: only hour/minute chips can become a block.
+            // Chip -> Calendar: only hour/minute chips can become a block.
             onSchedule = if (minutes != null) ({
                 scheduleDraft = EventEntity(
                     title = chip.fullTitle().trim().ifBlank { "BLOCK" },

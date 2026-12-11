@@ -20,6 +20,7 @@ data class ScratchpadChipEntity(
     val numericValue: Double,
     val unit: String,
     @ColumnInfo(defaultValue = "") val fullLabel: String = "",
+    @ColumnInfo(defaultValue = "") val sourceId: String = "",
 )
 
 @Dao
@@ -53,7 +54,13 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
-fun ScratchpadChip.toEntity() = ScratchpadChipEntity(id, label, numericValue, unit.name, fullLabel)
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `scratchpad_chips` ADD COLUMN `sourceId` TEXT NOT NULL DEFAULT ''")
+    }
+}
+
+fun ScratchpadChip.toEntity() = ScratchpadChipEntity(id, label, numericValue, unit.name, fullLabel, sourceId)
 
 fun ScratchpadChipEntity.toChip() = ScratchpadChip(
     id = id,
@@ -61,6 +68,7 @@ fun ScratchpadChipEntity.toChip() = ScratchpadChip(
     numericValue = numericValue,
     unit = runCatching { ChipUnit.valueOf(unit) }.getOrDefault(ChipUnit.NUMBER),
     fullLabel = fullLabel,
+    sourceId = sourceId,
 )
 
 fun List<ScratchpadChipEntity>.toState(): ScratchpadState {

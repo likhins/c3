@@ -8,6 +8,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -24,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -62,16 +66,23 @@ fun Modifier.pressScale(source: MutableInteractionSource, pressedScale: Float = 
     }
 }
 
-/** Fades and slides content up the first time it appears; [index] staggers a list. */
+/**
+ * Fades and slides content up the first time it appears; [index] staggers a list. Set [visible] to false to
+ * play the exit (slide left, fade, collapse) before the item is actually removed.
+ */
 @Composable
-fun AppearAnimated(index: Int = 0, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun AppearAnimated(index: Int = 0, modifier: Modifier = Modifier, visible: Boolean = true, content: @Composable () -> Unit) {
     val state = remember { MutableTransitionState(false).apply { targetState = true } }
+    LaunchedEffect(visible) { state.targetState = visible }
     val delay = index.coerceAtMost(8) * 40
     AnimatedVisibility(
         visibleState = state,
         modifier = modifier,
         enter = fadeIn(tween(240, delayMillis = delay)) +
             slideInVertically(tween(320, delayMillis = delay, easing = FastOutSlowInEasing)) { it / 8 },
+        exit = fadeOut(tween(200)) +
+            shrinkVertically(tween(300, easing = FastOutSlowInEasing)) +
+            slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it / 3 },
     ) {
         content()
     }

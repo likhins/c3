@@ -34,6 +34,9 @@ interface EventDao {
 
     @Query("DELETE FROM events WHERE id = :id")
     suspend fun delete(id: Long)
+
+    @Query("DELETE FROM events WHERE id IN (:ids)")
+    suspend fun deleteMany(ids: List<Long>)
 }
 
 val MIGRATION_1_2 = object : Migration(1, 2) {

@@ -47,4 +47,5 @@ class CalendarViewModel(app: Application) : AndroidViewModel(app) {
 
     fun save(event: EventEntity) { viewModelScope.launch { repo.save(event) } }
     fun delete(id: Long) { viewModelScope.launch { repo.delete(id) } }
+    fun deleteMany(ids: List<Long>) { viewModelScope.launch { repo.deleteMany(ids) } }
 }

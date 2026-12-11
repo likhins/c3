@@ -1,6 +1,9 @@
 package com.c3.app.calc
 
-data class HistoryItem(val expression: String, val result: String, val time: Long)
+data class HistoryItem(val expression: String, val result: String, val time: Long) {
+    /** Stable identity for lists and multi-select. */
+    val key: String get() = "$time\t$expression"
+}
 
 /** Tab-separated lines: "time \t result \t expression" (expression last; it never contains tabs). */
 object HistoryCodec {

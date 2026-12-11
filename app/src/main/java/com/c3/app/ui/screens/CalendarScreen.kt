@@ -1,6 +1,8 @@
 package com.c3.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -9,13 +11,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.runtime.key
-import com.c3.app.ui.components.AppearAnimated
-import com.c3.app.ui.components.pressScale
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,14 +47,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -61,13 +67,21 @@ import com.c3.app.calendar.CalendarMath
 import com.c3.app.calendar.CalendarViewModel
 import com.c3.app.calendar.EventEntity
 import com.c3.app.scratchpad.formatNumber
+import com.c3.app.ui.components.AppearAnimated
 import com.c3.app.ui.components.C3PillButton
 import com.c3.app.ui.components.C3TextField
 import com.c3.app.ui.components.DotDivider
 import com.c3.app.ui.components.RepeatIconButton
+import com.c3.app.ui.components.SelectionBar
+import com.c3.app.ui.components.SelectionLeading
 import com.c3.app.ui.components.StepperColumn
 import com.c3.app.ui.components.c3Card
+import com.c3.app.ui.components.pressScale
+import com.c3.app.ui.components.rememberSelection
+import com.c3.app.ui.components.selectableCard
 import com.c3.app.ui.theme.C3
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -82,17 +96,43 @@ fun CalendarScreen(
     vm: CalendarViewModel,
     onLaunchTimer: (EventEntity) -> Unit,
     onPinHours: (EventEntity) -> Unit,
+    /** Called with the ids of events that were deleted, so anything pinned from them can be unpinned. */
+    onEventsDeleted: (List<Long>) -> Unit,
 ) {
     val c = C3.colors
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
     val month by vm.visibleMonth.collectAsStateWithLifecycle()
     val selected by vm.selectedDate.collectAsStateWithLifecycle()
     val events by vm.dayEvents.collectAsStateWithLifecycle()
     val eventDates by vm.eventDates.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<EventEntity?>(null) }
+    val selection = rememberSelection<Long>()
+    var deleting by remember { mutableStateOf(setOf<Long>()) }
 
     val today = LocalDate.now()
     val nowMinutes = LocalTime.now().let { it.hour * 60 + it.minute }
     val title = month.month.getDisplayName(JTextStyle.FULL, Locale.getDefault()).uppercase() + " " + month.year
+
+    LaunchedEffect(selected) { selection.clear() }
+    LaunchedEffect(events) {
+        selection.retainOnly(events.map { it.id })
+        // an id leaves "deleting" only once the database really dropped it (no flicker back in)
+        deleting = deleting.filter { id -> events.any { it.id == id } }.toSet()
+    }
+    BackHandler(enabled = selection.active) { selection.clear() }
+
+    /** Plays the exit animation, then deletes the events and unpins anything pinned from them. */
+    fun deleteEvents(ids: List<Long>) {
+        if (ids.isEmpty()) return
+        deleting = deleting + ids
+        selection.clear()
+        scope.launch {
+            delay(340)
+            vm.deleteMany(ids)
+            onEventsDeleted(ids)
+        }
+    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         // ---- month header
@@ -137,20 +177,37 @@ fun CalendarScreen(
                 }
             }
         }
+
         Spacer(Modifier.height(12.dp))
         DotDivider()
         Spacer(Modifier.height(12.dp))
 
-        // ---- agenda header
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(selected.format(DATE_FMT).uppercase(), style = MaterialTheme.typography.labelLarge, color = c.text)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                C3PillButton("TODAY", vm::goToday)
-                C3PillButton(
-                    "+ EVENT",
-                    { editing = EventEntity(title = "", date = selected.toString(), startMinutes = 9 * 60, durationMinutes = 60) },
-                    filled = true,
+        // ---- agenda header (swaps for the selection bar while selecting)
+        AnimatedContent(
+            targetState = selection.active,
+            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+            label = "agendaHeader",
+        ) { selecting ->
+            if (selecting) {
+                SelectionBar(
+                    count = selection.count,
+                    total = events.size,
+                    onSelectAll = { selection.selectAll(events.map { it.id }) },
+                    onDelete = { deleteEvents(selection.keys.toList()) },
+                    onCancel = { selection.clear() },
                 )
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(selected.format(DATE_FMT).uppercase(), style = MaterialTheme.typography.labelLarge, color = c.text)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        C3PillButton("TODAY", vm::goToday)
+                        C3PillButton(
+                            "+ EVENT",
+                            { editing = EventEntity(title = "", date = selected.toString(), startMinutes = 9 * 60, durationMinutes = 60) },
+                            filled = true,
+                        )
+                    }
+                }
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -165,8 +222,20 @@ fun CalendarScreen(
                 events.forEachIndexed { index, e ->
                     val live = selected == today && nowMinutes >= e.startMinutes && nowMinutes < e.startMinutes + e.durationMinutes
                     key(e.id) {
-                        AppearAnimated(index) {
-                            EventRow(e, live, onEdit = { editing = e }, onPin = { onPinHours(e) }, onLaunch = { onLaunchTimer(e) })
+                        AppearAnimated(index, visible = e.id !in deleting) {
+                            EventRow(
+                                e = e,
+                                live = live,
+                                selecting = selection.active,
+                                selected = selection.isSelected(e.id),
+                                onClick = { if (selection.active) selection.toggle(e.id) else editing = e },
+                                onLongClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    selection.start(e.id)
+                                },
+                                onPin = { onPinHours(e) },
+                                onLaunch = { onLaunchTimer(e) },
+                            )
                         }
                     }
                 }
@@ -180,7 +249,7 @@ fun CalendarScreen(
             initial = draft,
             heading = if (draft.id == 0L) "NEW EVENT" else "EDIT EVENT",
             onSave = { vm.save(it); vm.select(LocalDate.parse(it.date)); editing = null },
-            onDelete = if (draft.id != 0L) ({ vm.delete(draft.id); editing = null }) else null,
+            onDelete = if (draft.id != 0L) ({ deleteEvents(listOf(draft.id)); editing = null }) else null,
             onDismiss = { editing = null },
         )
     }
@@ -223,12 +292,23 @@ private fun RowScope.DayCell(date: LocalDate?, selected: Boolean, isToday: Boole
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
-private fun EventRow(e: EventEntity, live: Boolean, onEdit: () -> Unit, onPin: () -> Unit, onLaunch: () -> Unit) {
+private fun EventRow(
+    e: EventEntity,
+    live: Boolean,
+    selecting: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onPin: () -> Unit,
+    onLaunch: () -> Unit,
+) {
     val c = C3.colors
     val rate = CalendarMath.describeRate(e.durationMinutes, e.hourlyRateOrTag)
+    val source = remember { MutableInteractionSource() }
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        SelectionLeading(selecting, selected)
         Column(Modifier.width(48.dp)) {
             Text(CalendarMath.clockText(e.startMinutes), style = MaterialTheme.typography.labelLarge, color = c.text)
             Text(CalendarMath.clockText(e.startMinutes + e.durationMinutes), style = MaterialTheme.typography.labelMedium, color = c.muted)
@@ -238,14 +318,20 @@ private fun EventRow(e: EventEntity, live: Boolean, onEdit: () -> Unit, onPin: (
             Box(Modifier.weight(1f).width(1.dp).background(c.border))
         }
         Column(
-            Modifier.weight(1f).c3Card().clickable(onClick = onEdit).padding(14.dp),
+            Modifier
+                .weight(1f)
+                .selectableCard(selected)
+                .combinedClickable(interactionSource = source, indication = null, onClick = onClick, onLongClick = onLongClick)
+                .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(e.title, style = MaterialTheme.typography.titleMedium, color = c.text)
             if (rate != null) Text(rate, style = MaterialTheme.typography.labelMedium, color = c.muted)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                C3PillButton("PIN ${formatNumber(CalendarMath.hours(e.durationMinutes))} h", onPin)
-                C3PillButton("LAUNCH TIMER", onLaunch)
+            AnimatedVisibility(visible = !selecting) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    C3PillButton("PIN ${formatNumber(CalendarMath.hours(e.durationMinutes))} h", onPin)
+                    C3PillButton("LAUNCH TIMER", onLaunch)
+                }
             }
         }
     }
@@ -308,10 +394,11 @@ fun EventSheet(
                     { dur = (dur - 60).coerceAtLeast(CalendarMath.MIN_BLOCK_MINUTES) },
                 )
                 Spacer(Modifier.width(12.dp))
+                // one minute per tap (hold to repeat)
                 StepperColumn(
                     "DUR M", "%02d".format(Locale.ROOT, dur % 60),
-                    { dur = (dur + 5).coerceAtMost(CalendarMath.MAX_BLOCK_MINUTES) },
-                    { dur = (dur - 5).coerceAtLeast(CalendarMath.MIN_BLOCK_MINUTES) },
+                    { dur = (dur + 1).coerceAtMost(CalendarMath.MAX_BLOCK_MINUTES) },
+                    { dur = (dur - 1).coerceAtLeast(CalendarMath.MIN_BLOCK_MINUTES) },
                 )
             }
             Text(

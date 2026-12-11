@@ -11,4 +11,5 @@ class EventRepository(context: Context) {
     fun observeDates(fromIso: String, toIso: String): Flow<List<String>> = dao.observeDates(fromIso, toIso)
     suspend fun save(event: EventEntity) { dao.upsert(event) }
     suspend fun delete(id: Long) { dao.delete(id) }
+    suspend fun deleteMany(ids: List<Long>) { dao.deleteMany(ids) }
 }

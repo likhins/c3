@@ -6,6 +6,23 @@ import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.c3.app.ui.components.SelectionBar
+import com.c3.app.ui.components.SelectionLeading
+import com.c3.app.ui.components.rememberSelection
+import com.c3.app.ui.components.selectableCard
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -210,15 +227,37 @@ private fun TimerPane(vm: TimerViewModel, onSend: (String, ClockFormat.RibbonVal
 
 // ---------------------------------------------------------------- Alarm
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AlarmPane(vm: AlarmViewModel) {
     val c = C3.colors
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
     val alarms by vm.alarms.collectAsStateWithLifecycle()
     var sheet by remember { mutableStateOf<AlarmEntity?>(null) }
     var exactOk by remember { mutableStateOf(vm.canScheduleExact()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { exactOk = vm.canScheduleExact() }
     val requestNotifications = rememberNotificationPermissionRequest()
+    val selection = rememberSelection<Long>()
+    var deleting by remember { mutableStateOf(setOf<Long>()) }
+
+    LaunchedEffect(alarms) {
+        selection.retainOnly(alarms.map { it.id })
+        deleting = deleting.filter { id -> alarms.any { it.id == id } }.toSet()
+    }
+    BackHandler(enabled = selection.active) { selection.clear() }
+
+    /** Plays the exit animation, then deletes (and un-schedules) the alarms. */
+    fun deleteAlarms(ids: List<Long>) {
+        if (ids.isEmpty()) return
+        deleting = deleting + ids
+        selection.clear()
+        scope.launch {
+            delay(340)
+            vm.deleteMany(ids)
+        }
+    }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (!exactOk) {
@@ -244,9 +283,25 @@ private fun AlarmPane(vm: AlarmViewModel) {
             }
         }
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("ALARMS", style = MaterialTheme.typography.labelSmall, color = c.muted)
-            C3PillButton("+ NEW", { requestNotifications(); sheet = AlarmEntity(hour = 7, minute = 0) })
+        AnimatedContent(
+            targetState = selection.active,
+            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+            label = "alarmHeader",
+        ) { selecting ->
+            if (selecting) {
+                SelectionBar(
+                    count = selection.count,
+                    total = alarms.size,
+                    onSelectAll = { selection.selectAll(alarms.map { it.id }) },
+                    onDelete = { deleteAlarms(selection.keys.toList()) },
+                    onCancel = { selection.clear() },
+                )
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("ALARMS", style = MaterialTheme.typography.labelSmall, color = c.muted)
+                    C3PillButton("+ NEW", { requestNotifications(); sheet = AlarmEntity(hour = 7, minute = 0) })
+                }
+            }
         }
 
         if (alarms.isEmpty()) {
@@ -255,27 +310,42 @@ private fun AlarmPane(vm: AlarmViewModel) {
             }
         } else {
             alarms.forEachIndexed { index, alarm ->
-                key(alarm.id) { AppearAnimated(index) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .c3Card()
-                        .clickable { sheet = alarm }
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column {
-                        Text(
-                            ClockFormat.clock(alarm.hour, alarm.minute),
-                            style = MaterialTheme.typography.displayMedium,
-                            color = if (alarm.enabled) c.text else c.muted,
-                        )
-                        Text(AlarmTime.daysSummary(alarm.daysMask), style = MaterialTheme.typography.labelSmall, color = c.muted)
+                key(alarm.id) {
+                    AppearAnimated(index, visible = alarm.id !in deleting) {
+                        val selected = selection.isSelected(alarm.id)
+                        val source = remember { MutableInteractionSource() }
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .selectableCard(selected)
+                                .combinedClickable(
+                                    interactionSource = source,
+                                    indication = null,
+                                    onClick = { if (selection.active) selection.toggle(alarm.id) else sheet = alarm },
+                                    onLongClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        selection.start(alarm.id)
+                                    },
+                                )
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            SelectionLeading(selection.active, selected)
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    ClockFormat.clock(alarm.hour, alarm.minute),
+                                    style = MaterialTheme.typography.displayMedium,
+                                    color = if (alarm.enabled) c.text else c.muted,
+                                )
+                                Text(AlarmTime.daysSummary(alarm.daysMask), style = MaterialTheme.typography.labelSmall, color = c.muted)
+                            }
+                            AnimatedVisibility(visible = !selection.active) {
+                                C3Switch(alarm.enabled) { vm.setEnabled(alarm, it) }
+                            }
+                        }
                     }
-                    C3Switch(alarm.enabled) { vm.setEnabled(alarm, it) }
                 }
-                } }
             }
         }
     }
@@ -284,7 +354,7 @@ private fun AlarmPane(vm: AlarmViewModel) {
         AlarmSheet(
             initial = current,
             onSave = { vm.save(it); sheet = null },
-            onDelete = if (current.id != 0L) ({ vm.delete(current.id); sheet = null }) else null,
+            onDelete = if (current.id != 0L) ({ deleteAlarms(listOf(current.id)); sheet = null }) else null,
             onDismiss = { sheet = null },
         )
     }

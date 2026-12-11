@@ -84,7 +84,11 @@ import com.c3.app.ui.components.DotDivider
 import com.c3.app.ui.components.MorphText
 import com.c3.app.ui.components.c3Card
 import com.c3.app.ui.components.fadingEdges
+import com.c3.app.ui.components.SelectionBar
+import com.c3.app.ui.components.SelectionLeading
 import com.c3.app.ui.components.pressScale
+import com.c3.app.ui.components.rememberSelection
+import com.c3.app.ui.components.selectableCard
 import com.c3.app.ui.theme.C3
 
 @Composable
@@ -94,8 +98,8 @@ fun CalculatorScreen(vm: CalculatorViewModel, onPin: (Double) -> Unit, onToggleO
     val result = remember(state.expression, state.degrees) { state.result() }
     val pin = remember(state) { state.pinnable() }
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    var showHistory by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = showHistory) { showHistory = false }
+    val showHistory by vm.historyOpen.collectAsStateWithLifecycle()
+    BackHandler(enabled = showHistory) { vm.setHistoryOpen(false) }
 
     // History lives to the left: opening pans the view left-to-right, closing pans it back (horizontal, not vertical).
     AnimatedContent(
@@ -116,12 +120,13 @@ fun CalculatorScreen(vm: CalculatorViewModel, onPin: (Double) -> Unit, onToggleO
         when {
             inHistory -> HistoryPanel(
                 items = history,
-                onClose = { showHistory = false },
+                onClose = { vm.setHistoryOpen(false) },
                 onClear = vm::clearHistory,
-                onPick = { vm.useHistory(it); showHistory = false },
+                onDelete = vm::deleteHistory,
+                onPick = { vm.useHistory(it); vm.setHistoryOpen(false) },
             )
-            landscape -> LandscapeBody(state, result, pin, vm, onPin, { showHistory = true }, onToggleOrientation)
-            else -> PortraitBody(state, result, pin, vm, onPin, { showHistory = true }, onToggleOrientation)
+            landscape -> LandscapeBody(state, result, pin, vm, onPin, { vm.setHistoryOpen(true) }, onToggleOrientation)
+            else -> PortraitBody(state, result, pin, vm, onPin, { vm.setHistoryOpen(true) }, onToggleOrientation)
         }
     }
 }
@@ -299,16 +304,44 @@ private fun AnimatedChar(ch: Char, animate: Boolean, fontSize: Float, color: Col
 
 // ------------------------------------------------------------------ history
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun HistoryPanel(items: List<HistoryItem>, onClose: () -> Unit, onClear: () -> Unit, onPick: (HistoryItem) -> Unit) {
+private fun HistoryPanel(
+    items: List<HistoryItem>,
+    onClose: () -> Unit,
+    onClear: () -> Unit,
+    onDelete: (Set<String>) -> Unit,
+    onPick: (HistoryItem) -> Unit,
+) {
     val c = C3.colors
+    val haptic = LocalHapticFeedback.current
+    val selection = rememberSelection<String>()
+    LaunchedEffect(items) { selection.retainOnly(items.map { it.key }) }
+    BackHandler(enabled = selection.active) { selection.clear() }
+
     Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                SmallIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back to calculator", onClose)
-                Text("HISTORY", style = MaterialTheme.typography.headlineSmall, color = c.text)
+        AnimatedContent(
+            targetState = selection.active,
+            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+            label = "historyHeader",
+        ) { selecting ->
+            if (selecting) {
+                SelectionBar(
+                    count = selection.count,
+                    total = items.size,
+                    onSelectAll = { selection.selectAll(items.map { it.key }) },
+                    onDelete = { onDelete(selection.keys.toSet()); selection.clear() },
+                    onCancel = { selection.clear() },
+                )
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        SmallIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back to calculator", onClose)
+                        Text("HISTORY", style = MaterialTheme.typography.headlineSmall, color = c.text)
+                    }
+                    if (items.isNotEmpty()) MiniPill("CLEAR", onClear)
+                }
             }
-            if (items.isNotEmpty()) MiniPill("CLEAR", onClear)
         }
         Spacer(Modifier.height(12.dp))
         DotDivider()
@@ -319,49 +352,69 @@ private fun HistoryPanel(items: List<HistoryItem>, onClose: () -> Unit, onClear:
             }
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                itemsIndexed(items, key = { _, it -> it.time.toString() + it.expression }) { index, item ->
-                    AppearAnimated(index) { HistoryRow(item) { onPick(item) } }
+                itemsIndexed(items, key = { _, item -> item.key }) { index, item ->
+                    AppearAnimated(index, modifier = Modifier.animateItem()) {
+                        HistoryRow(
+                            item = item,
+                            selecting = selection.active,
+                            selected = selection.isSelected(item.key),
+                            onClick = { if (selection.active) selection.toggle(item.key) else onPick(item) },
+                            onLongClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                selection.start(item.key)
+                            },
+                        )
+                    }
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun HistoryRow(item: HistoryItem, onClick: () -> Unit) {
+private fun HistoryRow(item: HistoryItem, selecting: Boolean, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     val c = C3.colors
     val haptic = LocalHapticFeedback.current
     val source = remember { MutableInteractionSource() }
-    Column(
+    Row(
         Modifier
             .fillMaxWidth()
             .pressScale(source, 0.97f)
-            .c3Card()
-            .clickable(interactionSource = source, indication = null) {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onClick()
-            }
+            .selectableCard(selected)
+            .combinedClickable(
+                interactionSource = source,
+                indication = null,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                },
+                onLongClick = onLongClick,
+            )
             .padding(14.dp),
-        horizontalAlignment = Alignment.End,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            item.expression,
-            style = MaterialTheme.typography.labelLarge,
-            color = c.muted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.End,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Text(
-            "= " + item.result,
-            style = MaterialTheme.typography.headlineSmall,
-            color = c.text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.End,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        SelectionLeading(selecting, selected)
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+            Text(
+                item.expression,
+                style = MaterialTheme.typography.labelLarge,
+                color = c.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                "= " + item.result,
+                style = MaterialTheme.typography.headlineSmall,
+                color = c.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 

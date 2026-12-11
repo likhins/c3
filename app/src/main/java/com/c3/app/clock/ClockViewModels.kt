@@ -55,6 +55,7 @@ class AlarmViewModel(app: Application) : AndroidViewModel(app) {
     fun save(alarm: AlarmEntity) { viewModelScope.launch { repo.save(alarm) } }
     fun setEnabled(alarm: AlarmEntity, enabled: Boolean) { viewModelScope.launch { repo.setEnabled(alarm, enabled) } }
     fun delete(id: Long) { viewModelScope.launch { repo.delete(id) } }
+    fun deleteMany(ids: List<Long>) { viewModelScope.launch { repo.deleteMany(ids) } }
     fun canScheduleExact(): Boolean = scheduler.canScheduleExact()
 }
 

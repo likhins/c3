@@ -14,6 +14,7 @@ import com.c3.app.calendar.EventEntity
 import com.c3.app.calendar.MIGRATION_1_2
 import com.c3.app.scratchpad.MIGRATION_2_3
 import com.c3.app.scratchpad.MIGRATION_3_4
+import com.c3.app.scratchpad.MIGRATION_4_5
 import com.c3.app.scratchpad.ScratchpadChipEntity
 import com.c3.app.scratchpad.ScratchpadDao
 import android.content.Context
@@ -46,11 +47,14 @@ interface AlarmDao {
     @Query("DELETE FROM alarms WHERE id = :id")
     suspend fun delete(id: Long)
 
+    @Query("DELETE FROM alarms WHERE id IN (:ids)")
+    suspend fun deleteMany(ids: List<Long>)
+
     @Query("UPDATE alarms SET enabled = :enabled WHERE id = :id")
     suspend fun setEnabled(id: Long, enabled: Boolean)
 }
 
-@Database(entities = [AlarmEntity::class, EventEntity::class, ScratchpadChipEntity::class], version = 4, exportSchema = false)
+@Database(entities = [AlarmEntity::class, EventEntity::class, ScratchpadChipEntity::class], version = 5, exportSchema = false)
 abstract class C3Database : RoomDatabase() {
     abstract fun alarmDao(): AlarmDao
     abstract fun eventDao(): EventDao
@@ -61,7 +65,7 @@ abstract class C3Database : RoomDatabase() {
 
         fun get(context: Context): C3Database = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, C3Database::class.java, "c3.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { instance = it }
         }
     }
 }

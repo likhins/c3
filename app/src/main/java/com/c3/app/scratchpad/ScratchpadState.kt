@@ -14,6 +14,8 @@ data class ScratchpadChip(
     val unit: ChipUnit,
     /** Untruncated name (e.g. the calendar event title); [label] is the short ribbon text. */
     val fullLabel: String = "",
+    /** Where the chip came from (e.g. "event:12"), so deleting the source can unpin it. */
+    val sourceId: String = "",
 ) {
     fun fullTitle(): String = fullLabel.ifBlank { label }
 
@@ -40,10 +42,16 @@ data class ScratchpadState(
     val chips: List<ScratchpadChip> = emptyList(),
     val nextId: Long = 1L,
 ) {
-    fun add(label: String, value: Double, unit: ChipUnit, fullLabel: String = ""): ScratchpadState =
-        copy(chips = chips + ScratchpadChip(nextId, label, value, unit, fullLabel), nextId = nextId + 1)
+    fun add(label: String, value: Double, unit: ChipUnit, fullLabel: String = "", sourceId: String = ""): ScratchpadState =
+        copy(chips = chips + ScratchpadChip(nextId, label, value, unit, fullLabel, sourceId), nextId = nextId + 1)
 
     fun remove(id: Long): ScratchpadState = copy(chips = chips.filterNot { it.id == id })
+
+    /** Unpins every chip that was pinned from one of [sourceIds] (chips without a source are never touched). */
+    fun removeBySource(sourceIds: Collection<String>): ScratchpadState {
+        val ids = sourceIds.filter { it.isNotEmpty() }.toSet()
+        return if (ids.isEmpty()) this else copy(chips = chips.filterNot { it.sourceId in ids })
+    }
 
     fun removeLast(): ScratchpadState = copy(chips = chips.dropLast(1))
 
