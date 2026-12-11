@@ -30,4 +30,5 @@ class ScratchpadViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.add(label, value, unit, fullLabel) }
 
     fun removeChip(id: Long) = _state.update { it.remove(id) }
+    fun renameChip(id: Long, name: String) = _state.update { it.rename(id, name) }
 }

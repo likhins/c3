@@ -1,7 +1,5 @@
 package com.c3.app.calc
 
-import com.c3.app.scratchpad.ChipUnit
-
 object CalcKeys {
     const val PLUS = '+'
     const val MINUS = '\u2212'
@@ -23,23 +21,13 @@ object CalcKeys {
  */
 data class CalcState(
     val expression: String = "",
-    val mode: TimeUnitMode = TimeUnitMode.NUM,
-    val dateMode: Boolean = false,
     val justEvaluated: Boolean = false,
     val degrees: Boolean = true,
 ) {
     fun result(): ExpressionEvaluator.Result = ExpressionEvaluator.evaluateLenient(expression, degrees)
 
-    fun pinUnit(): ChipUnit = when {
-        dateMode -> ChipUnit.DATE_DAYS
-        mode == TimeUnitMode.HRS -> ChipUnit.HOURS
-        mode == TimeUnitMode.MIN -> ChipUnit.MINUTES
-        else -> ChipUnit.NUMBER
-    }
-
-    /** Value + unit to push to the Scratchpad, or null when there is no valid result. */
-    fun pinnable(): Pair<Double, ChipUnit>? =
-        (result() as? ExpressionEvaluator.Result.Value)?.let { it.value to pinUnit() }
+    /** The current result, ready to pin to the Scratchpad, or null when there is none. */
+    fun pinnable(): Double? = (result() as? ExpressionEvaluator.Result.Value)?.value
 
     fun press(key: String): CalcState = when {
         key == "C" -> copy(expression = "", justEvaluated = false)

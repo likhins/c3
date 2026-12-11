@@ -17,6 +17,12 @@ data class ScratchpadChip(
 ) {
     fun fullTitle(): String = fullLabel.ifBlank { label }
 
+    /** Full-precision value for the note view (the ribbon chip rounds to 2 decimals). */
+    fun exactValue(): String {
+        val n = com.c3.app.calc.formatExact(numericValue)
+        return if (unit.symbol.isEmpty()) n else "$n ${unit.symbol}"
+    }
+
     fun displayValue(): String {
         val n = formatNumber(numericValue)
         return if (unit.symbol.isEmpty()) n else "$n ${unit.symbol}"
@@ -42,4 +48,12 @@ data class ScratchpadState(
     fun removeLast(): ScratchpadState = copy(chips = chips.dropLast(1))
 
     fun clear(): ScratchpadState = copy(chips = emptyList())
+
+    /** Renames a chip: short upper-case ribbon label (10 chars) plus the full name for the note view. Blank names are ignored. */
+    fun rename(id: Long, name: String): ScratchpadState {
+        val clean = name.trim()
+        if (clean.isEmpty()) return this
+        val short = clean.uppercase().take(10).trim()
+        return copy(chips = chips.map { if (it.id == id) it.copy(label = short, fullLabel = clean) else it })
+    }
 }

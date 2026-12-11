@@ -3,7 +3,6 @@ package com.c3.app.ui.components
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -50,13 +49,10 @@ fun C3Logo(onLongPress: () -> Unit, modifier: Modifier = Modifier, fontSizeSp: I
 
 @Composable
 fun C3Header(onLogoLongPress: () -> Unit, modifier: Modifier = Modifier) {
-    val c = C3.colors
     Row(
         modifier.fillMaxWidth().padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         C3Logo(onLongPress = onLogoLongPress)
-        Text("SMART TIME-BLOCK MATH", style = MaterialTheme.typography.labelSmall, color = c.muted)
     }
 }

@@ -23,8 +23,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -77,10 +75,8 @@ import com.c3.app.calc.CalcState
 import com.c3.app.calc.CalculatorViewModel
 import com.c3.app.calc.CharTracker
 import com.c3.app.calc.ExpressionEvaluator
+import com.c3.app.calc.formatExact
 import com.c3.app.calc.HistoryItem
-import com.c3.app.calc.TimeMath
-import com.c3.app.calc.TimeUnitMode
-import com.c3.app.scratchpad.ChipUnit
 import com.c3.app.ui.components.AppearAnimated
 import com.c3.app.ui.components.C3PillButton
 import com.c3.app.ui.components.C3Segmented
@@ -90,13 +86,9 @@ import com.c3.app.ui.components.c3Card
 import com.c3.app.ui.components.fadingEdges
 import com.c3.app.ui.components.pressScale
 import com.c3.app.ui.theme.C3
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-
-private val DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, d MMM yyyy")
 
 @Composable
-fun CalculatorScreen(vm: CalculatorViewModel, onPin: (Double, ChipUnit) -> Unit, onToggleOrientation: () -> Unit) {
+fun CalculatorScreen(vm: CalculatorViewModel, onPin: (Double) -> Unit, onToggleOrientation: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val history by vm.history.collectAsStateWithLifecycle()
     val result = remember(state.expression, state.degrees) { state.result() }
@@ -140,34 +132,29 @@ fun CalculatorScreen(vm: CalculatorViewModel, onPin: (Double, ChipUnit) -> Unit,
 private fun PortraitBody(
     state: CalcState,
     result: ExpressionEvaluator.Result,
-    pin: Pair<Double, ChipUnit>?,
+    pin: Double?,
     vm: CalculatorViewModel,
-    onPin: (Double, ChipUnit) -> Unit,
+    onPin: (Double) -> Unit,
     onHistory: () -> Unit,
     onToggleOrientation: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
-        DisplayCard(state, result, landscape = false, onHistory, onToggleOrientation)
+        DisplayCard(state, result, landscape = false, onHistory)
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            ModeSwitch(state, vm, Modifier.weight(1f))
-            TogglePill("DAYS", state.dateMode, vm::toggleDate)
-            C3PillButton("PIN", onClick = { pin?.let { onPin(it.first, it.second) } }, filled = pin != null)
-        }
+        ControlsRow(landscape = false, pin, onPin, onToggleOrientation)
         Spacer(Modifier.height(12.dp))
         KeyGrid(STANDARD_ROWS, vm::press, Modifier.weight(1f).fillMaxWidth())
     }
 }
 
 /** Landscape = scientific mode: [display + controls] | [scientific keys] | [standard keys]. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LandscapeBody(
     state: CalcState,
     result: ExpressionEvaluator.Result,
-    pin: Pair<Double, ChipUnit>?,
+    pin: Double?,
     vm: CalculatorViewModel,
-    onPin: (Double, ChipUnit) -> Unit,
+    onPin: (Double) -> Unit,
     onHistory: () -> Unit,
     onToggleOrientation: () -> Unit,
 ) {
@@ -176,30 +163,26 @@ private fun LandscapeBody(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            DisplayCard(state, result, landscape = true, onHistory, onToggleOrientation, Modifier.weight(1f))
-            FlowRow(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ModeSwitch(state, vm, Modifier.width(150.dp))
-                TogglePill("DAYS", state.dateMode, vm::toggleDate)
-                C3PillButton("PIN", onClick = { pin?.let { onPin(it.first, it.second) } }, filled = pin != null)
-            }
+            DisplayCard(state, result, landscape = true, onHistory, Modifier.weight(1f))
+            ControlsRow(landscape = true, pin, onPin, onToggleOrientation)
         }
         KeyGrid(sciRows(state.degrees), vm::press, Modifier.weight(1.25f).fillMaxHeight())
         KeyGrid(STANDARD_ROWS, vm::press, Modifier.weight(1f).fillMaxHeight())
     }
 }
 
+/** STD | SCI takes the place of the old NUM | HRS | MIN tab; SCI rotates to landscape, STD back to portrait. */
 @Composable
-private fun ModeSwitch(state: CalcState, vm: CalculatorViewModel, modifier: Modifier) {
-    C3Segmented(
-        TimeUnitMode.entries.map { it.label },
-        state.mode.ordinal,
-        { vm.setMode(TimeUnitMode.entries[it]) },
-        modifier,
-    )
+private fun ControlsRow(landscape: Boolean, pin: Double?, onPin: (Double) -> Unit, onToggleOrientation: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        C3Segmented(
+            options = listOf("STD", "SCI"),
+            selected = if (landscape) 1 else 0,
+            onSelect = { i -> if ((i == 1) != landscape) onToggleOrientation() },
+            modifier = Modifier.weight(1f),
+        )
+        C3PillButton("PIN", onClick = { pin?.let(onPin) }, filled = pin != null)
+    }
 }
 
 // ------------------------------------------------------------------ display
@@ -210,21 +193,13 @@ private fun DisplayCard(
     result: ExpressionEvaluator.Result,
     landscape: Boolean,
     onHistory: () -> Unit,
-    onToggleOrientation: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = C3.colors
-    val value = result as? ExpressionEvaluator.Result.Value
-    val display = value?.let { TimeMath.display(it.value, state.mode) }
-    val primary = display?.primary ?: if (state.expression.isEmpty()) "0" else "—"
-    val secondary = when {
-        display != null -> display.secondary
-        result is ExpressionEvaluator.Result.Error && state.expression.isNotEmpty() -> result.message
-        else -> null
-    }
-    val dateLine = if (state.dateMode && value != null) {
-        TimeMath.addDays(LocalDate.now(), value.value)?.let { "+${Math.round(value.value)} d → ${it.format(DATE_FMT)}" }
-    } else null
+    val value = (result as? ExpressionEvaluator.Result.Value)?.value
+    val primary = value?.let { formatExact(it).replace('-', CalcKeys.MINUS) }
+        ?: if (state.expression.isEmpty()) "0" else "\u2014"
+    val secondary = if (value == null && result is ExpressionEvaluator.Result.Error && state.expression.isNotEmpty()) result.message else null
     val targetSize = when {
         primary.length <= 8 -> 48f
         primary.length <= 11 -> 40f
@@ -232,14 +207,13 @@ private fun DisplayCard(
         else -> 24f
     } * (if (landscape) 0.8f else 1f)
 
-    Box(modifier.fillMaxWidth().c3Card().heightIn(min = if (landscape) 110.dp else 190.dp)) {
+    Box(modifier.fillMaxWidth().c3Card().heightIn(min = if (landscape) 110.dp else 176.dp)) {
         Row(
             Modifier.align(Alignment.TopStart).fillMaxWidth().padding(10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SmallIconButton(Icons.Outlined.History, "History", onHistory)
-            MiniPill(if (landscape) "PORTRAIT" else "SCI", onToggleOrientation)
         }
         Column(
             Modifier.align(Alignment.BottomEnd).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 52.dp, bottom = 14.dp),
@@ -257,9 +231,6 @@ private fun DisplayCard(
             )
             Spacer(Modifier.height(4.dp))
             Text(secondary ?: " ", style = MaterialTheme.typography.labelMedium, color = c.muted)
-            if (dateLine != null) {
-                Text(dateLine, style = MaterialTheme.typography.labelMedium, color = c.text)
-            }
         }
     }
 }
@@ -435,31 +406,6 @@ private fun MiniPill(text: String, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Text(text, style = MaterialTheme.typography.labelSmall, color = c.text)
-    }
-}
-
-@Composable
-private fun TogglePill(label: String, active: Boolean, onClick: () -> Unit) {
-    val c = C3.colors
-    val haptic = LocalHapticFeedback.current
-    val source = remember { MutableInteractionSource() }
-    Row(
-        Modifier
-            .pressScale(source)
-            .clip(CircleShape)
-            .border(1.dp, if (active) c.text else c.border, CircleShape)
-            .clickable(interactionSource = source, indication = null) {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onClick()
-            }
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (active) {
-            Box(Modifier.size(6.dp).background(c.accent, CircleShape))
-            Spacer(Modifier.width(6.dp))
-        }
-        Text(label, style = MaterialTheme.typography.labelMedium, color = if (active) c.text else c.muted)
     }
 }
 

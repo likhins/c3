@@ -137,10 +137,6 @@ fun C3App(launchTarget: String? = null, onLaunchTargetConsumed: () -> Unit = {})
             restoreState = true
         }
     }
-    val insertChip: (ScratchpadChip) -> Unit = { chip ->
-        calcVm.insertChip(chip)
-        if (route != Destination.CALC.route) navigateTo(Destination.CALC)
-    }
 
     // SCI / PORTRAIT button: in portrait it locks the screen to landscape (scientific keypad);
     // in landscape it rotates back to portrait and then hands rotation back to the sensor.
@@ -200,7 +196,7 @@ fun C3App(launchTarget: String? = null, onLaunchTargetConsumed: () -> Unit = {})
                             C3Logo(onLongPress = { showSnake = true }, fontSizeSp = 28)
                             ScratchpadRibbon(
                                 state = state,
-                                onChipClick = insertChip,
+                                onChipClick = { chipMenu = it },
                                 onChipLongPress = { chipMenu = it },
                                 modifier = Modifier.weight(1f),
                                 compact = true,
@@ -211,7 +207,7 @@ fun C3App(launchTarget: String? = null, onLaunchTargetConsumed: () -> Unit = {})
                             C3Header(onLogoLongPress = { showSnake = true })
                             ScratchpadRibbon(
                                 state = state,
-                                onChipClick = insertChip,
+                                onChipClick = { chipMenu = it },
                                 onChipLongPress = { chipMenu = it },
                             )
                             Spacer(Modifier.height(12.dp))
@@ -235,7 +231,7 @@ fun C3App(launchTarget: String? = null, onLaunchTargetConsumed: () -> Unit = {})
                     composable(Destination.CALC.route) {
                         CalculatorScreen(
                             vm = calcVm,
-                            onPin = { value, unit -> vm.addChip("RESULT", value, unit) },
+                            onPin = { value -> vm.addChip("RESULT", value, ChipUnit.NUMBER) },
                             onToggleOrientation = toggleOrientation,
                         )
                     }
@@ -281,9 +277,9 @@ fun C3App(launchTarget: String? = null, onLaunchTargetConsumed: () -> Unit = {})
 
     chipMenu?.let { chip ->
         val minutes = CalendarMath.blockMinutes(chip.numericValue, chip.unit)
-        ChipActionsSheet(
+        ChipNoteSheet(
             chip = chip,
-            onInsert = { insertChip(chip); chipMenu = null },
+            onRename = { vm.renameChip(chip.id, it) },
             // Calculator -> Calendar: only hour/minute chips can become a block.
             onSchedule = if (minutes != null) ({
                 scheduleDraft = EventEntity(

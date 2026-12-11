@@ -3,7 +3,6 @@ package com.c3.app.calc
 import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
-import com.c3.app.scratchpad.ScratchpadChip
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,9 +17,6 @@ class CalculatorViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(
         CalcState(
             expression = prefs.getString(KEY_EXPR, "").orEmpty(),
-            mode = prefs.getString(KEY_MODE, null)
-                ?.let { runCatching { TimeUnitMode.valueOf(it) }.getOrNull() } ?: TimeUnitMode.NUM,
-            dateMode = prefs.getBoolean(KEY_DATE, false),
             degrees = prefs.getBoolean(KEY_DEG, true),
         ),
     )
@@ -34,8 +30,6 @@ class CalculatorViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = next
         prefs.edit()
             .putString(KEY_EXPR, next.expression)
-            .putString(KEY_MODE, next.mode.name)
-            .putBoolean(KEY_DATE, next.dateMode)
             .putBoolean(KEY_DEG, next.degrees)
             .apply()
     }
@@ -46,12 +40,6 @@ class CalculatorViewModel(app: Application) : AndroidViewModel(app) {
         val after = _state.value
         if (key == "=" && after.justEvaluated && !before.justEvaluated) addHistory(before.expression, after.expression)
     }
-
-    fun setMode(mode: TimeUnitMode) = change { it.copy(mode = mode) }
-    fun toggleDate() = change { it.copy(dateMode = !it.dateMode) }
-
-    /** Ribbon chip tapped: insert its value, converted to the active unit mode. */
-    fun insertChip(chip: ScratchpadChip) = change { it.insertValue(TimeMath.chipValueFor(chip, it.mode)) }
 
     /** History row tapped: drop its result into the calculator. */
     fun useHistory(item: HistoryItem) = change { s ->
@@ -74,8 +62,6 @@ class CalculatorViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val KEY_EXPR = "expr"
-        const val KEY_MODE = "mode"
-        const val KEY_DATE = "date"
         const val KEY_DEG = "deg"
         const val KEY_HISTORY = "history"
     }
