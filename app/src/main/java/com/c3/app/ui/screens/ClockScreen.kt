@@ -23,6 +23,23 @@ import com.c3.app.ui.components.SelectionLeading
 import com.c3.app.ui.components.rememberSelection
 import com.c3.app.ui.components.selectableCard
 import kotlinx.coroutines.launch
+import android.content.res.Configuration
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.platform.LocalConfiguration
+import com.c3.app.ui.components.RepeatIconButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -107,14 +124,205 @@ fun ClockScreen(
     onSendToRibbon: (String, ClockFormat.RibbonValues) -> Unit,
 ) {
     val tab by tabVm.tab.collectAsStateWithLifecycle()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        C3Segmented(listOf("ALARM", "STOPWATCH", "TIMER"), tab, { tabVm.select(it) }, Modifier.fillMaxWidth())
-        Spacer(Modifier.height(20.dp))
-        when (tab) {
-            0 -> AlarmPane(alarmVm)
-            1 -> StopwatchPane(stopwatchVm, onSendToRibbon)
-            else -> TimerPane(timerVm, onSendToRibbon)
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val tabs = listOf("ALARM", "STOPWATCH", "TIMER")
+
+    if (landscape && tab != 0) {
+        // Landscape stopwatch / timer: dial on the left half, controls on the right half (no scrolling).
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            C3Segmented(tabs, tab, { tabVm.select(it) }, Modifier.widthIn(max = 480.dp).fillMaxWidth())
+            Spacer(Modifier.height(8.dp))
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                if (tab == 1) StopwatchLandscape(stopwatchVm, onSendToRibbon) else TimerLandscape(timerVm, onSendToRibbon)
+            }
         }
+    } else {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+            C3Segmented(tabs, tab, { tabVm.select(it) }, Modifier.fillMaxWidth())
+            Spacer(Modifier.height(20.dp))
+            when (tab) {
+                0 -> AlarmPane(alarmVm)
+                1 -> StopwatchPane(stopwatchVm, onSendToRibbon)
+                else -> TimerPane(timerVm, onSendToRibbon)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LapRow(number: Int, split: Long, total: Long) {
+    val c = C3.colors
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text("LAP %02d".format(number), style = MaterialTheme.typography.labelMedium, color = c.muted)
+        Text(ClockFormat.stopwatch(split), style = MaterialTheme.typography.labelLarge, color = c.text)
+        Text(ClockFormat.stopwatch(total), style = MaterialTheme.typography.labelMedium, color = c.muted)
+    }
+}
+
+// ---------------------------------------------------------------- Landscape: Stopwatch
+
+/**
+ * Dial on the left half. On the right half START / RESET sit centred until the stopwatch starts; then they glide
+ * to the top to make room for the laps underneath.
+ */
+@Composable
+private fun StopwatchLandscape(vm: StopwatchViewModel, onSend: (String, ClockFormat.RibbonValues) -> Unit) {
+    val sw by vm.state.collectAsStateWithLifecycle()
+    val now by rememberElapsedNow(sw.isRunning, 30L)
+    val elapsed = sw.elapsed(now)
+    val started = sw.isRunning || elapsed > 0
+    val bias by animateFloatAsState(
+        targetValue = if (started) -1f else 0f,
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessLow),
+        label = "stopwatchControls",
+    )
+    val lapsTop by animateDpAsState(
+        targetValue = if (started) 100.dp else 0.dp,
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessLow),
+        label = "stopwatchLaps",
+    )
+
+    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+            val side = minOf(maxWidth, maxHeight) - 8.dp
+            RingReadout(
+                progress = (elapsed % 60_000L) / 60_000f,
+                active = sw.isRunning,
+                primary = ClockFormat.stopwatch(elapsed),
+                secondary = if (sw.isRunning) "RUNNING" else if (elapsed > 0) "PAUSED" else "READY",
+                modifier = Modifier.size(side),
+            )
+        }
+        Box(Modifier.weight(1f).fillMaxHeight()) {
+            Column(
+                Modifier.align(BiasAlignment(0f, bias)).fillMaxWidth().padding(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (sw.isRunning) C3PillButton("LAP", vm::lap, Modifier.weight(1f))
+                    else C3PillButton("RESET", vm::reset, Modifier.weight(1f))
+                    C3PillButton(if (sw.isRunning) "PAUSE" else "START", vm::toggle, Modifier.weight(1f), filled = true)
+                }
+                AnimatedVisibility(visible = elapsed > 0) {
+                    C3PillButton("SEND TO RIBBON", { onSend("STOPWATCH", ClockFormat.ribbonValues(elapsed)) }, Modifier.fillMaxWidth())
+                }
+            }
+            AnimatedVisibility(
+                visible = sw.laps.isNotEmpty(),
+                enter = fadeIn(tween(240)) + slideInVertically(tween(320)) { it / 6 },
+                exit = fadeOut(tween(160)),
+                modifier = Modifier.fillMaxSize().padding(top = lapsTop),
+            ) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    val splits = sw.splits()
+                    sw.laps.indices.reversed().forEach { i ->
+                        key(i) { AppearAnimated { LapRow(i + 1, splits[i], sw.laps[i]) } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Landscape: Timer
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TimerLandscape(vm: TimerViewModel, onSend: (String, ClockFormat.RibbonValues) -> Unit) {
+    val engine by vm.engineState.collectAsStateWithLifecycle()
+    val setMs by vm.setMs.collectAsStateWithLifecycle()
+    val state = engine
+    val running = state is TimerState.Running
+    val now by rememberElapsedNow(running, 100L)
+    val requestNotifications = rememberNotificationPermissionRequest()
+
+    val idle = state === TimerState.Idle
+    val remaining = if (idle) setMs else TimerLogic.remaining(state, now)
+    val label = when (state) {
+        TimerState.Idle -> "SET"
+        is TimerState.Running -> "RUNNING"
+        is TimerState.Paused -> "PAUSED"
+        is TimerState.Finished -> "DONE"
+    }
+
+    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+            val side = minOf(maxWidth, maxHeight) - 8.dp
+            RingReadout(
+                progress = TimerLogic.progress(state, now),
+                active = running,
+                primary = ClockFormat.timer(remaining),
+                secondary = label,
+                modifier = Modifier.size(side),
+                animateProgress = true,
+            )
+        }
+        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+            AnimatedContent(
+                targetState = idle,
+                transitionSpec = {
+                    (fadeIn(tween(240, delayMillis = 90)) + slideInVertically(tween(320)) { it / 6 }) togetherWith
+                        (fadeOut(tween(140)) + slideOutVertically(tween(260)) { -it / 6 })
+                },
+                label = "timerControls",
+            ) { isIdle ->
+                if (isIdle) {
+                    // before starting: presets, minute / second steppers and START
+                    Column(
+                        Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            PRESETS.forEach { (text, ms) ->
+                                C3PillButton(text, { vm.setPreset(ms) }, Modifier.weight(1f), filled = setMs == ms)
+                            }
+                        }
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            CompactStepper("MIN", (setMs / 60_000L).toString().padStart(2, '0'), { vm.nudge(60_000L) }, { vm.nudge(-60_000L) })
+                            CompactStepper("SEC", ((setMs / 1000L) % 60L).toString().padStart(2, '0'), { vm.nudge(1_000L) }, { vm.nudge(-1_000L) })
+                        }
+                        C3PillButton("START", { requestNotifications(); vm.start() }, Modifier.fillMaxWidth(), filled = true)
+                    }
+                } else {
+                    // once it runs: the remaining buttons sit centred on this half
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            C3PillButton("RESET", vm::reset, Modifier.weight(1f))
+                            when (state) {
+                                is TimerState.Running -> C3PillButton("PAUSE", vm::pause, Modifier.weight(1f), filled = true)
+                                is TimerState.Paused -> C3PillButton("RESUME", vm::resume, Modifier.weight(1f), filled = true)
+                                else -> Unit
+                            }
+                        }
+                        AnimatedVisibility(visible = state is TimerState.Paused || state is TimerState.Finished) {
+                            val elapsed = TimerLogic.elapsed(state, now)
+                            C3PillButton("SEND TO RIBBON", { onSend("TIMER", ClockFormat.ribbonValues(elapsed)) }, Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Horizontal stepper (− value +) that fits the short landscape height. */
+@Composable
+private fun CompactStepper(label: String, value: String, onUp: () -> Unit, onDown: () -> Unit) {
+    val c = C3.colors
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        RepeatIconButton(Icons.Filled.KeyboardArrowDown, "Decrease $label", onDown)
+        Column(Modifier.widthIn(min = 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = c.muted)
+            Text(value, style = MaterialTheme.typography.headlineMedium, color = c.text)
+        }
+        RepeatIconButton(Icons.Filled.KeyboardArrowUp, "Increase $label", onUp)
     }
 }
 

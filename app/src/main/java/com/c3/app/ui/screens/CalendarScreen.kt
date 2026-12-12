@@ -1,6 +1,9 @@
 package com.c3.app.ui.screens
 
+import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -134,8 +137,9 @@ fun CalendarScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        // ---- month header
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    val monthHeader: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MaterialTheme.typography.headlineSmall, color = c.text)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -143,17 +147,21 @@ fun CalendarScreen(
                 RepeatIconButton(Icons.Filled.KeyboardArrowRight, "Next month") { vm.nextMonth() }
             }
         }
-        Spacer(Modifier.height(12.dp))
+    }
 
-        // ---- weekday header + grid
+    val weekdayRow: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth()) {
             WEEKDAYS.forEach {
                 Text(it, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = c.muted, textAlign = TextAlign.Center)
             }
         }
-        Spacer(Modifier.height(4.dp))
+    }
+
+    // compact = landscape: rows share the available height instead of being square
+    val monthGrid: @Composable (Modifier, Boolean) -> Unit = { gridModifier, compact ->
         AnimatedContent(
             targetState = month,
+            modifier = gridModifier,
             transitionSpec = {
                 val fwd = targetState > initialState
                 (slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { if (fwd) it / 4 else -it / 4 } + fadeIn(tween(220))) togetherWith
@@ -161,15 +169,16 @@ fun CalendarScreen(
             },
             label = "monthGrid",
         ) { m ->
-            Column {
+            Column(if (compact) Modifier.fillMaxSize() else Modifier) {
                 CalendarMath.monthGrid(m).chunked(7).forEach { week ->
-                    Row(Modifier.fillMaxWidth()) {
+                    Row(if (compact) Modifier.fillMaxWidth().weight(1f) else Modifier.fillMaxWidth()) {
                         week.forEach { date ->
                             DayCell(
                                 date = date,
                                 selected = date == selected,
                                 isToday = date == today,
                                 hasEvents = date != null && date.toString() in eventDates,
+                                compact = compact,
                                 onClick = { date?.let(vm::select) },
                             )
                         }
@@ -177,12 +186,10 @@ fun CalendarScreen(
                 }
             }
         }
+    }
 
-        Spacer(Modifier.height(12.dp))
-        DotDivider()
-        Spacer(Modifier.height(12.dp))
-
-        // ---- agenda header (swaps for the selection bar while selecting)
+    // agenda header swaps for the selection bar while selecting
+    val agendaHeader: @Composable () -> Unit = {
         AnimatedContent(
             targetState = selection.active,
             transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
@@ -210,9 +217,9 @@ fun CalendarScreen(
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
+    }
 
-        // ---- agenda timeline
+    val agendaList: @Composable () -> Unit = {
         if (events.isEmpty()) {
             Box(Modifier.fillMaxWidth().c3Card().padding(24.dp), contentAlignment = Alignment.Center) {
                 Text("NO EVENTS · TAP + EVENT", style = MaterialTheme.typography.labelMedium, color = c.muted)
@@ -241,7 +248,46 @@ fun CalendarScreen(
                 }
             }
         }
-        Spacer(Modifier.height(24.dp))
+    }
+
+    if (landscape) {
+        // Landscape: the month on the left half, the day's events on the right half (each scrolls on its own).
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                monthHeader()
+                Spacer(Modifier.height(8.dp))
+                weekdayRow()
+                Spacer(Modifier.height(4.dp))
+                monthGrid(Modifier.weight(1f).fillMaxWidth(), true)
+            }
+            Box(Modifier.fillMaxHeight().width(1.dp).background(c.border))
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                agendaHeader()
+                Spacer(Modifier.height(8.dp))
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    agendaList()
+                    Spacer(Modifier.height(12.dp))
+                }
+            }
+        }
+    } else {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+            monthHeader()
+            Spacer(Modifier.height(12.dp))
+            weekdayRow()
+            Spacer(Modifier.height(4.dp))
+            monthGrid(Modifier, false)
+            Spacer(Modifier.height(12.dp))
+            DotDivider()
+            Spacer(Modifier.height(12.dp))
+            agendaHeader()
+            Spacer(Modifier.height(12.dp))
+            agendaList()
+            Spacer(Modifier.height(24.dp))
+        }
     }
 
     editing?.let { draft ->
@@ -256,10 +302,17 @@ fun CalendarScreen(
 }
 
 @Composable
-private fun RowScope.DayCell(date: LocalDate?, selected: Boolean, isToday: Boolean, hasEvents: Boolean, onClick: () -> Unit) {
+private fun RowScope.DayCell(
+    date: LocalDate?,
+    selected: Boolean,
+    isToday: Boolean,
+    hasEvents: Boolean,
+    compact: Boolean,
+    onClick: () -> Unit,
+) {
     val c = C3.colors
     if (date == null) {
-        Spacer(Modifier.weight(1f).aspectRatio(1f))
+        if (compact) Spacer(Modifier.weight(1f).fillMaxHeight()) else Spacer(Modifier.weight(1f).aspectRatio(1f))
         return
     }
     val fill by animateColorAsState(if (selected) c.text else Color.Transparent, tween(200), label = "dayFill")
@@ -274,21 +327,32 @@ private fun RowScope.DayCell(date: LocalDate?, selected: Boolean, isToday: Boole
         label = "dayDot",
     )
     val source = remember { MutableInteractionSource() }
-    Column(
-        Modifier
-            .weight(1f)
-            .aspectRatio(1f)
-            .padding(2.dp)
-            .pressScale(source, 0.88f)
-            .clip(CircleShape)
-            .background(fill, CircleShape)
-            .then(if (isToday && !selected) Modifier.border(1.dp, c.muted, CircleShape) else Modifier)
-            .clickable(interactionSource = source, indication = null, onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
+    val look = Modifier
+        .pressScale(source, 0.88f)
+        .clip(CircleShape)
+        .background(fill, CircleShape)
+        .then(if (isToday && !selected) Modifier.border(1.dp, c.muted, CircleShape) else Modifier)
+        .clickable(interactionSource = source, indication = null, onClick = onClick)
+    val content: @Composable ColumnScope.() -> Unit = {
         Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.labelLarge, color = numberColor)
         Box(Modifier.padding(top = 2.dp).size(4.dp).background(dot, CircleShape))
+    }
+    if (compact) {
+        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+            Column(
+                Modifier.fillMaxHeight(0.92f).aspectRatio(1f, matchHeightConstraintsFirst = true).then(look),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                content = content,
+            )
+        }
+    } else {
+        Column(
+            Modifier.weight(1f).aspectRatio(1f).padding(2.dp).then(look),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            content = content,
+        )
     }
 }
 
