@@ -179,9 +179,10 @@ private fun StopwatchLandscape(vm: StopwatchViewModel, onSend: (String, ClockFor
         animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessLow),
         label = "stopwatchControls",
     )
+    // critically damped (ratio 1): a bouncy spring would dip below 0dp and padding() throws on negatives
     val lapsTop by animateDpAsState(
         targetValue = if (started) 100.dp else 0.dp,
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessLow),
+        animationSpec = spring(dampingRatio = 1f, stiffness = Spring.StiffnessLow),
         label = "stopwatchLaps",
     )
 
@@ -210,21 +211,21 @@ private fun StopwatchLandscape(vm: StopwatchViewModel, onSend: (String, ClockFor
                     C3PillButton("SEND TO RIBBON", { onSend("STOPWATCH", ClockFormat.ribbonValues(elapsed)) }, Modifier.fillMaxWidth())
                 }
             }
-            Column(Modifier.fillMaxSize()) {
-             AnimatedVisibility(
-                 visible = sw.laps.isNotEmpty(),
-                 enter = fadeIn(tween(240)) + slideInVertically(tween(320)) { it / 6 },
-                 exit = fadeOut(tween(160)),
-                 modifier = Modifier.fillMaxSize().padding(top = lapsTop),
-             ) {
-                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                     val splits = sw.splits()
-                     sw.laps.indices.reversed().forEach { i ->
-                         key(i) { AppearAnimated { LapRow(i + 1, splits[i], sw.laps[i]) } }
-                     }
-                 }
-             }
-         }
+            Column(Modifier.fillMaxSize().padding(top = lapsTop.coerceAtLeast(0.dp))) {
+                AnimatedVisibility(
+                    visible = sw.laps.isNotEmpty(),
+                    enter = fadeIn(tween(240)) + slideInVertically(tween(320)) { it / 6 },
+                    exit = fadeOut(tween(160)),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                        val splits = sw.splits()
+                        sw.laps.indices.reversed().forEach { i ->
+                            key(i) { AppearAnimated { LapRow(i + 1, splits[i], sw.laps[i]) } }
+                        }
+                    }
+                }
+            }
         }
     }
 }
