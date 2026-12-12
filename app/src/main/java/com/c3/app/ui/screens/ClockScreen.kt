@@ -210,19 +210,21 @@ private fun StopwatchLandscape(vm: StopwatchViewModel, onSend: (String, ClockFor
                     C3PillButton("SEND TO RIBBON", { onSend("STOPWATCH", ClockFormat.ribbonValues(elapsed)) }, Modifier.fillMaxWidth())
                 }
             }
-            AnimatedVisibility(
-                visible = sw.laps.isNotEmpty(),
-                enter = fadeIn(tween(240)) + slideInVertically(tween(320)) { it / 6 },
-                exit = fadeOut(tween(160)),
-                modifier = Modifier.fillMaxSize().padding(top = lapsTop),
-            ) {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                    val splits = sw.splits()
-                    sw.laps.indices.reversed().forEach { i ->
-                        key(i) { AppearAnimated { LapRow(i + 1, splits[i], sw.laps[i]) } }
-                    }
-                }
-            }
+            Column(Modifier.fillMaxSize()) {
+             AnimatedVisibility(
+                 visible = sw.laps.isNotEmpty(),
+                 enter = fadeIn(tween(240)) + slideInVertically(tween(320)) { it / 6 },
+                 exit = fadeOut(tween(160)),
+                 modifier = Modifier.fillMaxSize().padding(top = lapsTop),
+             ) {
+                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                     val splits = sw.splits()
+                     sw.laps.indices.reversed().forEach { i ->
+                         key(i) { AppearAnimated { LapRow(i + 1, splits[i], sw.laps[i]) } }
+                     }
+                 }
+             }
+         }
         }
     }
 }
