@@ -127,8 +127,9 @@ fun ClockScreen(
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val tabs = listOf("ALARM", "STOPWATCH", "TIMER")
 
-    if (landscape && tab != 0) {
-        // Landscape stopwatch / timer: dial on the left half, controls on the right half (no scrolling).
+    if (landscape) {
+        // One shared switcher for all three tabs (same width, same sliding pill), with the content below it.
+        // Stopwatch / timer: dial on the left half, controls on the right half. Alarms scroll as before.
         Column(
             Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -136,7 +137,11 @@ fun ClockScreen(
             C3Segmented(tabs, tab, { tabVm.select(it) }, Modifier.widthIn(max = 480.dp).fillMaxWidth())
             Spacer(Modifier.height(8.dp))
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (tab == 1) StopwatchLandscape(stopwatchVm, onSendToRibbon) else TimerLandscape(timerVm, onSendToRibbon)
+                when (tab) {
+                    0 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { AlarmPane(alarmVm) }
+                    1 -> StopwatchLandscape(stopwatchVm, onSendToRibbon)
+                    else -> TimerLandscape(timerVm, onSendToRibbon)
+                }
             }
         }
     } else {
