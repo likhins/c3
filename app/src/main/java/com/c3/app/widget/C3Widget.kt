@@ -16,6 +16,7 @@ import com.c3.app.R
 import com.c3.app.clock.AlarmTime
 import com.c3.app.clock.C3Database
 import com.c3.app.clock.ClockFormat
+import com.c3.app.ui.theme.LogoMetrics
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -74,7 +75,7 @@ class C3Widget : AppWidgetProvider() {
             v.setViewVisibility(R.id.widget_live_dot, View.GONE)
         }
 
-        v.setImageViewBitmap(R.id.widget_logo, WidgetText.renderTwoTone(ctx, "c", WHITE, "\u00B3", RED, display, 22f))
+        v.setImageViewBitmap(R.id.widget_logo, WidgetText.renderSuperscript(ctx, "c", WHITE, "3", RED, display, 22f, LogoMetrics.SUP_SCALE, LogoMetrics.SUP_RAISE))
         v.setCharSequence(R.id.widget_logo, "setContentDescription", "c3")
         text(R.id.widget_label, "NEXT ALARM", bodyMedium, 10f, MUTED, 0.12f)
         text(R.id.widget_time, time, display, 34f, WHITE, tnum = true)
