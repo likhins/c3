@@ -3,6 +3,7 @@ package com.c3.app.ui.screens
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -322,7 +323,10 @@ private fun HistoryPanel(
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         AnimatedContent(
             targetState = selection.active,
-            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+            transitionSpec = {
+                fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(140)) using
+                    SizeTransform(clip = false) { _, _ -> tween(240, easing = FastOutSlowInEasing) }
+            },
             label = "historyHeader",
         ) { selecting ->
             if (selecting) {

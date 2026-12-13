@@ -2,14 +2,19 @@ package com.c3.app.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -23,6 +28,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -77,32 +83,29 @@ class Selection<K> {
 @Composable
 fun <K> rememberSelection(): Selection<K> = remember { Selection() }
 
-/** Card with an animated selection outline and a tiny press-in when selected. */
+/** Card whose outline eases to Signal Red when selected, with a gentle (non-bouncy) press-in. */
 @Composable
 fun Modifier.selectableCard(selected: Boolean): Modifier {
     val c = C3.colors
-    val border by animateColorAsState(if (selected) c.text else c.border, tween(180), label = "cardBorder")
-    val scale by animateFloatAsState(
-        targetValue = if (selected) 0.98f else 1f,
-        animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium),
-        label = "cardScale",
-    )
+    val border by animateColorAsState(if (selected) c.accent else c.border, tween(240, easing = FastOutSlowInEasing), label = "cardBorder")
+    val width by animateDpAsState(if (selected) 2.dp else 1.dp, tween(240, easing = FastOutSlowInEasing), label = "cardBorderWidth")
+    val scale by animateFloatAsState(if (selected) 0.985f else 1f, tween(240, easing = FastOutSlowInEasing), label = "cardScale")
     val shape = RoundedCornerShape(20.dp)
     return this
         .graphicsLayer { scaleX = scale; scaleY = scale }
         .clip(shape)
         .background(c.card, shape)
-        .border(if (selected) 2.dp else 1.dp, border, shape)
+        .border(width, border, shape)
 }
 
 @Composable
 fun SelectionDot(selected: Boolean) {
     val c = C3.colors
-    val fill by animateColorAsState(if (selected) c.text else Color.Transparent, tween(160), label = "dotFill")
-    val line by animateColorAsState(if (selected) c.text else c.muted, tween(160), label = "dotLine")
+    val fill by animateColorAsState(if (selected) c.text else Color.Transparent, tween(200), label = "dotFill")
+    val line by animateColorAsState(if (selected) c.text else c.muted, tween(200), label = "dotLine")
     val check by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow),
         label = "dotCheck",
     )
     Box(
@@ -118,13 +121,29 @@ fun SelectionDot(selected: Boolean) {
     }
 }
 
-/** The check circle that slides in at the start of a row while selecting. Use inside a Row. */
+/**
+ * The check circle for cards: it fades and scales in over a corner of the card without moving anything else,
+ * so the row's layout never jumps while selecting. Place it inside a Box that holds the card.
+ */
+@Composable
+fun SelectionBadge(selecting: Boolean, selected: Boolean, modifier: Modifier = Modifier) {
+    AnimatedVisibility(
+        visible = selecting,
+        modifier = modifier,
+        enter = fadeIn(tween(220)) + scaleIn(tween(260, easing = FastOutSlowInEasing), initialScale = 0.6f),
+        exit = fadeOut(tween(160)) + scaleOut(tween(200, easing = FastOutSlowInEasing), targetScale = 0.6f),
+    ) {
+        SelectionDot(selected)
+    }
+}
+
+/** A check circle that eases in at the start of a row (used by the history list). Use inside a Row. */
 @Composable
 fun SelectionLeading(selecting: Boolean, selected: Boolean) {
     AnimatedVisibility(
         visible = selecting,
-        enter = fadeIn(tween(160)) + expandHorizontally(tween(220)),
-        exit = fadeOut(tween(120)) + shrinkHorizontally(tween(200)),
+        enter = fadeIn(tween(220)) + expandHorizontally(tween(260, easing = FastOutSlowInEasing)),
+        exit = fadeOut(tween(160)) + shrinkHorizontally(tween(240, easing = FastOutSlowInEasing)),
     ) {
         Row {
             SelectionDot(selected)
@@ -145,7 +164,7 @@ fun SelectionBar(
 ) {
     val c = C3.colors
     Row(
-        modifier.fillMaxWidth().c3Card().padding(horizontal = 8.dp, vertical = 6.dp),
+        modifier.fillMaxWidth().heightIn(min = 56.dp).c3Card().padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -154,11 +173,10 @@ fun SelectionBar(
             AnimatedContent(
                 targetState = count,
                 transitionSpec = {
-                    if (targetState > initialState) {
-                        (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut())
-                    } else {
-                        (slideInVertically { -it } + fadeIn()) togetherWith (slideOutVertically { it } + fadeOut())
-                    }
+                    val up = targetState > initialState
+                    (slideInVertically(tween(220, easing = FastOutSlowInEasing)) { if (up) it / 2 else -it / 2 } + fadeIn(tween(200))) togetherWith
+                        (slideOutVertically(tween(180, easing = FastOutSlowInEasing)) { if (up) -it / 2 else it / 2 } + fadeOut(tween(120))) using
+                        SizeTransform(clip = false) { _, _ -> tween(200) }
                 },
                 label = "selectedCount",
             ) { n ->

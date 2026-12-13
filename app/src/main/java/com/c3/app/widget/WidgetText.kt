@@ -44,31 +44,27 @@ object WidgetText {
         return bmp
     }
 
-    /** Base text plus a smaller, raised second text on the same baseline: the c³ logo (Geist "c" + superscript "3"). */
-    fun renderSuperscript(
+    /** Two colours on one baseline, e.g. the white "c" and red "\u00B3" of the logo. */
+    fun renderTwoTone(
         ctx: Context,
-        base: String,
-        baseColor: Int,
-        sup: String,
-        supColor: Int,
+        first: String,
+        firstColor: Int,
+        second: String,
+        secondColor: Int,
         typeface: Typeface,
         sizeSp: Float,
-        supScale: Float,
-        raiseEm: Float,
     ): Bitmap {
-        val p1 = paint(ctx, typeface, sizeSp, baseColor)
-        val p2 = paint(ctx, typeface, sizeSp * supScale, supColor)
-        val w1 = p1.measureText(base)
-        val w2 = p2.measureText(sup)
+        val p1 = paint(ctx, typeface, sizeSp, firstColor)
+        val p2 = paint(ctx, typeface, sizeSp, secondColor)
+        val w1 = p1.measureText(first)
+        val w2 = p2.measureText(second)
         val fm = p1.fontMetrics
-        val baseline = -fm.ascent
-        val raise = p1.textSize * raiseEm
         val w = ceil(w1 + w2).toInt().coerceAtLeast(1)
         val h = ceil(fm.descent - fm.ascent).toInt().coerceAtLeast(1)
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
-        canvas.drawText(base, 0f, baseline, p1)
-        canvas.drawText(sup, w1, baseline - raise, p2)
+        canvas.drawText(first, 0f, -fm.ascent, p1)
+        canvas.drawText(second, w1, -fm.ascent, p2)
         return bmp
     }
 }

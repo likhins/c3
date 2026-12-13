@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -75,6 +79,7 @@ import com.c3.app.ui.components.C3PillButton
 import com.c3.app.ui.components.C3TextField
 import com.c3.app.ui.components.DotDivider
 import com.c3.app.ui.components.RepeatIconButton
+import com.c3.app.ui.components.SelectionBadge
 import com.c3.app.ui.components.SelectionBar
 import com.c3.app.ui.components.SelectionLeading
 import com.c3.app.ui.components.StepperColumn
@@ -192,7 +197,10 @@ fun CalendarScreen(
     val agendaHeader: @Composable () -> Unit = {
         AnimatedContent(
             targetState = selection.active,
-            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+            transitionSpec = {
+                fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(140)) using
+                    SizeTransform(clip = false) { _, _ -> tween(240, easing = FastOutSlowInEasing) }
+            },
             label = "agendaHeader",
         ) { selecting ->
             if (selecting) {
@@ -371,8 +379,9 @@ private fun EventRow(
     val c = C3.colors
     val rate = CalendarMath.describeRate(e.durationMinutes, e.hourlyRateOrTag)
     val source = remember { MutableInteractionSource() }
+    // keep the title clear of the check badge, easing the gap in and out
+    val titleEnd by animateDpAsState(if (selecting) 32.dp else 0.dp, tween(240, easing = FastOutSlowInEasing), label = "titleGap")
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        SelectionLeading(selecting, selected)
         Column(Modifier.width(48.dp)) {
             Text(CalendarMath.clockText(e.startMinutes), style = MaterialTheme.typography.labelLarge, color = c.text)
             Text(CalendarMath.clockText(e.startMinutes + e.durationMinutes), style = MaterialTheme.typography.labelMedium, color = c.muted)
@@ -381,22 +390,29 @@ private fun EventRow(
             Box(Modifier.size(8.dp).background(if (live) c.accent else c.muted, CircleShape))
             Box(Modifier.weight(1f).width(1.dp).background(c.border))
         }
-        Column(
-            Modifier
-                .weight(1f)
-                .selectableCard(selected)
-                .combinedClickable(interactionSource = source, indication = null, onClick = onClick, onLongClick = onLongClick)
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(e.title, style = MaterialTheme.typography.titleMedium, color = c.text)
-            if (rate != null) Text(rate, style = MaterialTheme.typography.labelMedium, color = c.muted)
-            AnimatedVisibility(visible = !selecting) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    C3PillButton("PIN ${formatNumber(CalendarMath.hours(e.durationMinutes))} h", onPin)
-                    C3PillButton("LAUNCH TIMER", onLaunch)
+        Box(Modifier.weight(1f)) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .selectableCard(selected)
+                    .combinedClickable(interactionSource = source, indication = null, onClick = onClick, onLongClick = onLongClick)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(e.title, style = MaterialTheme.typography.titleMedium, color = c.text, modifier = Modifier.padding(end = titleEnd))
+                if (rate != null) Text(rate, style = MaterialTheme.typography.labelMedium, color = c.muted)
+                AnimatedVisibility(
+                    visible = !selecting,
+                    enter = fadeIn(tween(220, delayMillis = 80)) + expandVertically(tween(280, easing = FastOutSlowInEasing)),
+                    exit = fadeOut(tween(140)) + shrinkVertically(tween(260, easing = FastOutSlowInEasing)),
+                ) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        C3PillButton("PIN ${formatNumber(CalendarMath.hours(e.durationMinutes))} h", onPin)
+                        C3PillButton("LAUNCH TIMER", onLaunch)
+                    }
                 }
             }
+            SelectionBadge(selecting, selected, Modifier.align(Alignment.TopEnd).padding(12.dp))
         }
     }
 }

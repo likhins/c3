@@ -80,9 +80,9 @@ fun AppearAnimated(index: Int = 0, modifier: Modifier = Modifier, visible: Boole
         modifier = modifier,
         enter = fadeIn(tween(240, delayMillis = delay)) +
             slideInVertically(tween(320, delayMillis = delay, easing = FastOutSlowInEasing)) { it / 8 },
-        exit = fadeOut(tween(200)) +
-            shrinkVertically(tween(300, easing = FastOutSlowInEasing)) +
-            slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it / 3 },
+        exit = fadeOut(tween(260, easing = FastOutSlowInEasing)) +
+            shrinkVertically(tween(320, easing = FastOutSlowInEasing)) +
+            slideOutHorizontally(tween(320, easing = FastOutSlowInEasing)) { -it / 4 },
     ) {
         content()
     }

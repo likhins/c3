@@ -8,6 +8,8 @@ import android.provider.Settings
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -18,6 +20,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import com.c3.app.ui.components.SelectionBadge
 import com.c3.app.ui.components.SelectionBar
 import com.c3.app.ui.components.SelectionLeading
 import com.c3.app.ui.components.rememberSelection
@@ -501,7 +504,10 @@ private fun AlarmPane(vm: AlarmViewModel) {
 
         AnimatedContent(
             targetState = selection.active,
-            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+            transitionSpec = {
+                fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(140)) using
+                    SizeTransform(clip = false) { _, _ -> tween(240, easing = FastOutSlowInEasing) }
+            },
             label = "alarmHeader",
         ) { selecting ->
             if (selecting) {
@@ -530,6 +536,7 @@ private fun AlarmPane(vm: AlarmViewModel) {
                     AppearAnimated(index, visible = alarm.id !in deleting) {
                         val selected = selection.isSelected(alarm.id)
                         val source = remember { MutableInteractionSource() }
+                        Box(Modifier.fillMaxWidth()) {
                         Row(
                             Modifier
                                 .fillMaxWidth()
@@ -547,7 +554,6 @@ private fun AlarmPane(vm: AlarmViewModel) {
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            SelectionLeading(selection.active, selected)
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     ClockFormat.clock(alarm.hour, alarm.minute),
@@ -556,9 +562,16 @@ private fun AlarmPane(vm: AlarmViewModel) {
                                 )
                                 Text(AlarmTime.daysSummary(alarm.daysMask), style = MaterialTheme.typography.labelSmall, color = c.muted)
                             }
-                            AnimatedVisibility(visible = !selection.active) {
+                            // fades out in place while the check badge fades in over the same spot
+                            AnimatedVisibility(
+                                visible = !selection.active,
+                                enter = fadeIn(tween(220)),
+                                exit = fadeOut(tween(160)),
+                            ) {
                                 C3Switch(alarm.enabled) { vm.setEnabled(alarm, it) }
                             }
+                        }
+                        SelectionBadge(selection.active, selected, Modifier.align(Alignment.CenterEnd).padding(end = 16.dp))
                         }
                     }
                 }
