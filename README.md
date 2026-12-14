@@ -68,3 +68,4 @@ Long-press the `c³` logo for a minimalist dot-matrix Snake (swipe to steer, tap
 ## Gestures
 - **Swipe sideways** anywhere in the content to move Calc → Cal → Clock → Calc (right-to-left) or the reverse (left-to-right). The tabs loop forever. Tapping the bottom bar / rail slides to the tab too.
 - **Long-press** an event, alarm or calculator-history entry to start selecting. Tap to select more, then Delete (items slide out). Deleting an event also unpins any chip that was pinned from it.
+- **Tab bar slide:** touch the current tab in the bottom bar (or the side rail in landscape) and slide to the tab you want; the content follows as you cross each tab.

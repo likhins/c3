@@ -1,9 +1,6 @@
 package com.c3.app.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,17 +30,16 @@ import androidx.compose.ui.unit.dp
 import com.c3.app.ui.Destination
 import com.c3.app.ui.theme.C3
 
-/** Landscape navigation: a vertical capsule on the left with a sliding indicator. */
+/**
+ * Landscape navigation: a vertical capsule on the left with a sliding indicator. Tap a tab, or touch the current
+ * tab and slide the indicator up or down to the one you want.
+ */
 @Composable
 fun C3NavRail(current: String?, onSelect: (Destination) -> Unit) {
     val c = C3.colors
     val items = Destination.entries
     val index = items.indexOfFirst { it.route == current }.coerceAtLeast(0)
-    val pos by animateFloatAsState(
-        targetValue = index.toFloat(),
-        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
-        label = "railIndicator",
-    )
+    val slider = rememberTabSlider(index, items.size, vertical = true) { onSelect(items[it]) }
     val indicator = c.text
     Box(
         Modifier
@@ -59,10 +55,11 @@ fun C3NavRail(current: String?, onSelect: (Destination) -> Unit) {
                 .border(1.dp, c.border, CircleShape)
                 .drawBehind {
                     val h = size.height / items.size
-                    drawRoundRect(indicator, Offset(0f, pos * h), Size(size.width, h), CornerRadius(size.width / 2f))
-                },
+                    drawRoundRect(indicator, Offset(0f, slider.pos.value * h), Size(size.width, h), CornerRadius(size.width / 2f))
+                }
+                .then(slider.modifier),
         ) {
-            items.forEachIndexed { i, d -> RailItem(d, selected = i == index) { onSelect(d) } }
+            items.forEachIndexed { i, d -> RailItem(d, selected = i == slider.visualIndex.value) { onSelect(d) } }
         }
     }
 }

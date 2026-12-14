@@ -1,9 +1,6 @@
 package com.c3.app.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,17 +34,16 @@ import androidx.compose.ui.unit.dp
 import com.c3.app.ui.Destination
 import com.c3.app.ui.theme.C3
 
-/** One capsule with a white indicator that glides between the three tabs. */
+/**
+ * One capsule with a white indicator that glides between the three tabs. Tap a tab, or touch the current tab and
+ * slide the indicator to the one you want.
+ */
 @Composable
 fun C3BottomBar(current: String?, onSelect: (Destination) -> Unit) {
     val c = C3.colors
     val items = Destination.entries
     val index = items.indexOfFirst { it.route == current }.coerceAtLeast(0)
-    val pos by animateFloatAsState(
-        targetValue = index.toFloat(),
-        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
-        label = "bottomBarIndicator",
-    )
+    val slider = rememberTabSlider(index, items.size, vertical = false) { onSelect(items[it]) }
     val indicator = c.text
     Box(
         Modifier
@@ -63,12 +59,13 @@ fun C3BottomBar(current: String?, onSelect: (Destination) -> Unit) {
                 .border(1.dp, c.border, CircleShape)
                 .drawBehind {
                     val w = size.width / items.size
-                    drawRoundRect(indicator, Offset(pos * w, 0f), Size(w, size.height), CornerRadius(size.height / 2f))
-                },
+                    drawRoundRect(indicator, Offset(slider.pos.value * w, 0f), Size(w, size.height), CornerRadius(size.height / 2f))
+                }
+                .then(slider.modifier),
             horizontalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             items.forEachIndexed { i, d ->
-                BarItem(d, selected = i == index, onClick = { onSelect(d) })
+                BarItem(d, selected = i == slider.visualIndex.value, onClick = { onSelect(d) })
             }
         }
     }
