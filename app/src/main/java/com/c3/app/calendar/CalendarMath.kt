@@ -24,6 +24,9 @@ object CalendarMath {
 
     fun hours(durationMinutes: Int): Double = durationMinutes / 60.0
 
+    /** "1 h 30 min" style text for a duration in minutes. */
+    fun durationText(minutes: Int): String = com.c3.app.scratchpad.DurationFormat.compact(minutes * 60L)
+
     fun clockText(minutes: Int): String {
         val m = ((minutes % 1440) + 1440) % 1440
         return "%02d:%02d".format(Locale.ROOT, m / 60, m % 60)

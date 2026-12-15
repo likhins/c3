@@ -20,14 +20,23 @@ data class ScratchpadChip(
     fun fullTitle(): String = fullLabel.ifBlank { label }
 
     /** Full-precision value for the note view (the ribbon chip rounds to 2 decimals). */
-    fun exactValue(): String {
-        val n = com.c3.app.calc.formatExact(numericValue)
-        return if (unit.symbol.isEmpty()) n else "$n ${unit.symbol}"
+    fun exactValue(): String = when (unit) {
+        ChipUnit.HOURS -> DurationFormat.exact(DurationFormat.secondsFromHours(numericValue))
+        ChipUnit.MINUTES -> DurationFormat.exact(DurationFormat.secondsFromMinutes(numericValue))
+        else -> {
+            val n = com.c3.app.calc.formatExact(numericValue)
+            if (unit.symbol.isEmpty()) n else "$n ${unit.symbol}"
+        }
     }
 
-    fun displayValue(): String {
-        val n = formatNumber(numericValue)
-        return if (unit.symbol.isEmpty()) n else "$n ${unit.symbol}"
+    fun displayValue(): String = when (unit) {
+        // time chips read as hours and minutes, never as decimal hours
+        ChipUnit.HOURS -> DurationFormat.compact(DurationFormat.secondsFromHours(numericValue))
+        ChipUnit.MINUTES -> DurationFormat.compact(DurationFormat.secondsFromMinutes(numericValue))
+        else -> {
+            val n = formatNumber(numericValue)
+            if (unit.symbol.isEmpty()) n else "$n ${unit.symbol}"
+        }
     }
 }
 

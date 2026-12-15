@@ -43,6 +43,20 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.platform.LocalConfiguration
 import com.c3.app.ui.components.RepeatIconButton
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.util.lerp
+import com.c3.app.clock.LapRank
+import com.c3.app.clock.LapRanking
+import com.c3.app.clock.StopwatchState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -161,12 +175,108 @@ fun ClockScreen(
 }
 
 @Composable
-private fun LapRow(number: Int, split: Long, total: Long) {
+private fun LapRow(number: Int, split: Long, total: Long, rank: LapRank) {
     val c = C3.colors
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+    val timeColor by animateColorAsState(
+        targetValue = when (rank) {
+            LapRank.FASTEST -> c.positive
+            LapRank.SLOWEST -> c.accent
+            LapRank.NORMAL -> c.text
+        },
+        animationSpec = tween(300),
+        label = "lapColor",
+    )
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text("LAP %02d".format(number), style = MaterialTheme.typography.labelMedium, color = c.muted)
-        Text(ClockFormat.stopwatch(split), style = MaterialTheme.typography.labelLarge, color = c.text)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(ClockFormat.stopwatch(split), style = MaterialTheme.typography.labelLarge, color = timeColor)
+            LapArrow(rank, timeColor)
+        }
         Text(ClockFormat.stopwatch(total), style = MaterialTheme.typography.labelMedium, color = c.muted)
+    }
+}
+
+/**
+ * A short one-shot cue next to a lap time: an arrow that travels up (fastest) or down (slowest) and is gone the
+ * moment the motion ends. It plays when a lap earns the rank; the slot is always reserved so rows never shift.
+ */
+@Composable
+private fun LapArrow(rank: LapRank, color: Color) {
+    val progress = remember { Animatable(0f) }
+    val fade = remember { Animatable(1f) }
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(rank) {
+        if (rank == LapRank.NORMAL) {
+            visible = false
+            return@LaunchedEffect
+        }
+        visible = true
+        fade.snapTo(1f)
+        progress.snapTo(0f)
+        progress.animateTo(1f, tween(700, easing = FastOutSlowInEasing))
+        fade.animateTo(0f, tween(90))
+        visible = false
+    }
+    Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+        if (visible) {
+            val up = rank == LapRank.FASTEST
+            Icon(
+                if (up) Icons.Filled.ArrowUpward else Icons.Filled.ArrowDownward,
+                contentDescription = if (up) "Fastest lap" else "Slowest lap",
+                tint = color,
+                modifier = Modifier.size(16.dp).graphicsLayer {
+                    val t = progress.value
+                    val start = if (up) 8.dp.toPx() else -8.dp.toPx()
+                    val end = if (up) -4.dp.toPx() else 4.dp.toPx()
+                    translationY = lerp(start, end, t)
+                    alpha = (t * 6f).coerceIn(0f, 1f) * fade.value
+                },
+            )
+        }
+    }
+}
+
+/** All laps, newest first, with the fastest in green and the slowest in red. Place inside a Column. */
+@Composable
+private fun LapList(sw: StopwatchState) {
+    val splits = sw.splits()
+    val ranks = LapRanking.rank(splits)
+    sw.laps.indices.reversed().forEach { i ->
+        key(i) { AppearAnimated { LapRow(i + 1, splits[i], sw.laps[i], ranks[i]) } }
+    }
+}
+
+/** The stopwatch time, as large as the width allows (centiseconds set smaller), with a live status line. */
+@Composable
+private fun StopwatchReadout(elapsed: Long, running: Boolean, modifier: Modifier = Modifier) {
+    val c = C3.colors
+    val text = ClockFormat.stopwatch(elapsed)
+    val dot = text.lastIndexOf('.')
+    val main = text.substring(0, dot)
+    val cs = text.substring(dot)
+    val status = if (running) "RUNNING" else if (elapsed > 0) "PAUSED" else "READY"
+    val dotColor by animateColorAsState(if (running) c.accent else c.muted, tween(250), label = "statusDot")
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            // width budget in "em": digits ~0.66, punctuation ~0.34; the centiseconds are set at 55% size
+            val mainEm = main.count { it.isDigit() } * 0.66f + main.count { !it.isDigit() } * 0.34f
+            val csEm = 0.55f * (0.34f + 2 * 0.66f)
+            val size = (maxWidth.value * 0.96f / (mainEm + csEm)).coerceIn(30f, 110f)
+            Text(
+                buildAnnotatedString {
+                    append(main)
+                    withStyle(SpanStyle(fontSize = (size * 0.55f).sp)) { append(cs) }
+                },
+                style = MaterialTheme.typography.displayLarge.copy(fontSize = size.sp),
+                color = c.text,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(8.dp).background(dotColor, CircleShape))
+            Text(status, style = MaterialTheme.typography.labelSmall, color = c.muted)
+        }
     }
 }
 
@@ -195,15 +305,8 @@ private fun StopwatchLandscape(vm: StopwatchViewModel, onSend: (String, ClockFor
     )
 
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-            val side = minOf(maxWidth, maxHeight) - 8.dp
-            RingReadout(
-                progress = (elapsed % 60_000L) / 60_000f,
-                active = sw.isRunning,
-                primary = ClockFormat.stopwatch(elapsed),
-                secondary = if (sw.isRunning) "RUNNING" else if (elapsed > 0) "PAUSED" else "READY",
-                modifier = Modifier.size(side),
-            )
+        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+            StopwatchReadout(elapsed, sw.isRunning, Modifier.fillMaxWidth())
         }
         Box(Modifier.weight(1f).fillMaxHeight()) {
             Column(
@@ -227,10 +330,7 @@ private fun StopwatchLandscape(vm: StopwatchViewModel, onSend: (String, ClockFor
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                        val splits = sw.splits()
-                        sw.laps.indices.reversed().forEach { i ->
-                            key(i) { AppearAnimated { LapRow(i + 1, splits[i], sw.laps[i]) } }
-                        }
+                        LapList(sw)
                     }
                 }
             }
@@ -341,20 +441,14 @@ private fun CompactStepper(label: String, value: String, onUp: () -> Unit, onDow
 
 @Composable
 private fun StopwatchPane(vm: StopwatchViewModel, onSend: (String, ClockFormat.RibbonValues) -> Unit) {
-    val c = C3.colors
     val sw by vm.state.collectAsStateWithLifecycle()
     val now by rememberElapsedNow(sw.isRunning, 30L)
     val elapsed = sw.elapsed(now)
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        RingReadout(
-            progress = (elapsed % 60_000L) / 60_000f,
-            active = sw.isRunning,
-            primary = ClockFormat.stopwatch(elapsed),
-            secondary = if (sw.isRunning) "RUNNING" else if (elapsed > 0) "PAUSED" else "READY",
-            modifier = Modifier.widthIn(max = 260.dp).fillMaxWidth(),
-        )
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(24.dp))
+        StopwatchReadout(elapsed, sw.isRunning, Modifier.fillMaxWidth())
+        Spacer(Modifier.height(32.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (sw.isRunning) C3PillButton("LAP", vm::lap, Modifier.weight(1f))
             else C3PillButton("RESET", vm::reset, Modifier.weight(1f))
@@ -368,14 +462,7 @@ private fun StopwatchPane(vm: StopwatchViewModel, onSend: (String, ClockFormat.R
             Spacer(Modifier.height(16.dp))
             DotDivider()
             Spacer(Modifier.height(8.dp))
-            val splits = sw.splits()
-            sw.laps.indices.reversed().forEach { i ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("LAP %02d".format(i + 1), style = MaterialTheme.typography.labelMedium, color = c.muted)
-                    Text(ClockFormat.stopwatch(splits[i]), style = MaterialTheme.typography.labelLarge, color = c.text)
-                    Text(ClockFormat.stopwatch(sw.laps[i]), style = MaterialTheme.typography.labelMedium, color = c.muted)
-                }
-            }
+            LapList(sw)
         }
     }
 }

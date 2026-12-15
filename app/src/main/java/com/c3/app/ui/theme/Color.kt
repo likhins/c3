@@ -12,6 +12,8 @@ data class C3Colors(
     val muted: Color,
     val accent: Color,
     val isDark: Boolean,
+    /** Green for "good / fastest" (readable on both themes). */
+    val positive: Color = Color(0xFF34D07A),
 )
 
 val SignalRed = Color(0xFFD71921)
@@ -25,6 +27,7 @@ val DarkC3 = C3Colors(
 val LightC3 = C3Colors(
     canvas = Color(0xFFF4F4F4), card = Color(0xFFFFFFFF), border = Color(0xFFDCDCDC),
     text = Color(0xFF000000), muted = MutedGreyLight, accent = SignalRed, isDark = false,
+    positive = Color(0xFF1E9E57),
 )
 
 val LocalC3 = staticCompositionLocalOf { DarkC3 }

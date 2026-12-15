@@ -260,7 +260,6 @@ fun C3App(launchTarget: String? = null, onLaunchTargetConsumed: () -> Unit = {})
                             )
                             else -> ClockScreen(stopwatchVm, timerVm, alarmVm, clockTabVm) { label, values ->
                                 vm.addChip(label, values.hours, ChipUnit.HOURS)
-                                vm.addChip(label, values.minutes, ChipUnit.MINUTES)
                             }
                         }
                     }

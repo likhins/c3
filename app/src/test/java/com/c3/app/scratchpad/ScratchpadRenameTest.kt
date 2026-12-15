@@ -28,7 +28,7 @@ class ScratchpadRenameTest {
 
     @Test fun exactValueKeepsPrecision() {
         assertEquals("0.3", ScratchpadChip(1, "X", 0.1 + 0.2, ChipUnit.NUMBER).exactValue())
-        assertEquals("2.5 h", ScratchpadChip(1, "X", 2.5, ChipUnit.HOURS).exactValue())
+        assertEquals("2 h 30 min", ScratchpadChip(1, "X", 2.5, ChipUnit.HOURS).exactValue())
         assertEquals("0.8414709848", ScratchpadChip(1, "X", Math.sin(1.0), ChipUnit.NUMBER).exactValue())
     }
 }

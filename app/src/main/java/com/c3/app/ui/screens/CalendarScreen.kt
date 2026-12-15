@@ -403,7 +403,7 @@ private fun EventRow(
                 if (rate != null) Text(rate, style = MaterialTheme.typography.labelMedium, color = c.muted)
                 // dimmed and inert while selecting, but they keep their space so the card never changes size
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    C3PillButton("PIN ${formatNumber(CalendarMath.hours(e.durationMinutes))} h", onPin, enabled = !selecting)
+                    C3PillButton("PIN ${CalendarMath.durationText(e.durationMinutes)}", onPin, enabled = !selecting)
                     C3PillButton("LAUNCH TIMER", onLaunch, enabled = !selecting)
                 }
             }
@@ -477,7 +477,7 @@ fun EventSheet(
                 )
             }
             Text(
-                CalendarMath.timeRange(start, dur) + "  \u00B7  " + formatNumber(CalendarMath.hours(dur)) + " h",
+                CalendarMath.timeRange(start, dur) + "  \u00B7  " + CalendarMath.durationText(dur),
                 style = MaterialTheme.typography.labelMedium,
                 color = c.muted,
                 modifier = Modifier.fillMaxWidth(),

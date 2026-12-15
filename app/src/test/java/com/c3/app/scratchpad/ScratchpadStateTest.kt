@@ -28,10 +28,10 @@ class ScratchpadStateTest {
     }
 
     @Test fun displayValueFormatting() {
-        assertEquals("2.5 h", ScratchpadChip(1, "x", 2.5, ChipUnit.HOURS).displayValue())
+        assertEquals("2 h 30 min", ScratchpadChip(1, "x", 2.5, ChipUnit.HOURS).displayValue())
         assertEquals("45 min", ScratchpadChip(1, "x", 45.0, ChipUnit.MINUTES).displayValue())
         assertEquals("50", ScratchpadChip(1, "x", 50.0, ChipUnit.NUMBER).displayValue())
         assertEquals("7 d", ScratchpadChip(1, "x", 7.0, ChipUnit.DATE_DAYS).displayValue())
-        assertEquals("0.33 h", ScratchpadChip(1, "x", 1.0 / 3.0, ChipUnit.HOURS).displayValue())
+        assertEquals("20 min", ScratchpadChip(1, "x", 1.0 / 3.0, ChipUnit.HOURS).displayValue())
     }
 }

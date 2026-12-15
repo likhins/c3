@@ -62,6 +62,12 @@ class CalendarMathTest {
         assertNull(CalendarMath.blockMinutes(7.0, ChipUnit.DATE_DAYS))
     }
 
+    @Test fun durationText() {
+        assertEquals("1 h", CalendarMath.durationText(60))
+        assertEquals("10 min", CalendarMath.durationText(10))
+        assertEquals("1 h 30 min", CalendarMath.durationText(90))
+    }
+
     @Test fun chipLabels() {
         assertEquals("DESIGN REV", CalendarMath.chipLabel("  design review call "))
         assertEquals("BLOCK", CalendarMath.chipLabel("   "))
