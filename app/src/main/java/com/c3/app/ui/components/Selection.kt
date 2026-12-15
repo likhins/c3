@@ -50,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
@@ -83,18 +84,25 @@ class Selection<K> {
 @Composable
 fun <K> rememberSelection(): Selection<K> = remember { Selection() }
 
-/** Card whose outline eases to Signal Red when selected, with a gentle (non-bouncy) press-in. */
+/**
+ * Card for selectable lists. Selecting changes colour only, never size: the outline eases to Signal Red and the fill
+ * takes a faint red tint, so nothing shrinks or shifts while you pick items.
+ */
 @Composable
 fun Modifier.selectableCard(selected: Boolean): Modifier {
     val c = C3.colors
-    val border by animateColorAsState(if (selected) c.accent else c.border, tween(240, easing = FastOutSlowInEasing), label = "cardBorder")
-    val width by animateDpAsState(if (selected) 2.dp else 1.dp, tween(240, easing = FastOutSlowInEasing), label = "cardBorderWidth")
-    val scale by animateFloatAsState(if (selected) 0.985f else 1f, tween(240, easing = FastOutSlowInEasing), label = "cardScale")
+    val ease = FastOutSlowInEasing
+    val border by animateColorAsState(if (selected) c.accent else c.border, tween(320, easing = ease), label = "cardBorder")
+    val fill by animateColorAsState(
+        if (selected) lerp(c.card, c.accent, 0.10f) else c.card,
+        tween(320, easing = ease),
+        label = "cardFill",
+    )
+    val width by animateDpAsState(if (selected) 2.dp else 1.dp, tween(320, easing = ease), label = "cardBorderWidth")
     val shape = RoundedCornerShape(20.dp)
     return this
-        .graphicsLayer { scaleX = scale; scaleY = scale }
         .clip(shape)
-        .background(c.card, shape)
+        .background(fill, shape)
         .border(width, border, shape)
 }
 

@@ -106,17 +106,25 @@ fun DotDivider(modifier: Modifier = Modifier, color: Color = C3.colors.border) {
 
 /** Capsule outline button with haptic tick and press squish. Filled when [filled]. */
 @Composable
-fun C3PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, filled: Boolean = false) {
+fun C3PillButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    filled: Boolean = false,
+    enabled: Boolean = true,
+) {
     val c = C3.colors
     val haptic = LocalHapticFeedback.current
     val source = remember { MutableInteractionSource() }
+    val pillAlpha by animateFloatAsState(if (enabled) 1f else 0.3f, tween(280), label = "pillAlpha")
     Box(
         modifier
+            .graphicsLayer { alpha = pillAlpha }
             .pressScale(source)
             .clip(CircleShape)
             .background(if (filled) c.text else c.card, CircleShape)
             .border(1.dp, if (filled) c.text else c.border, CircleShape)
-            .clickable(interactionSource = source, indication = null) {
+            .clickable(interactionSource = source, indication = null, enabled = enabled) {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
             }

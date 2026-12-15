@@ -401,15 +401,10 @@ private fun EventRow(
             ) {
                 Text(e.title, style = MaterialTheme.typography.titleMedium, color = c.text, modifier = Modifier.padding(end = titleEnd))
                 if (rate != null) Text(rate, style = MaterialTheme.typography.labelMedium, color = c.muted)
-                AnimatedVisibility(
-                    visible = !selecting,
-                    enter = fadeIn(tween(220, delayMillis = 80)) + expandVertically(tween(280, easing = FastOutSlowInEasing)),
-                    exit = fadeOut(tween(140)) + shrinkVertically(tween(260, easing = FastOutSlowInEasing)),
-                ) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        C3PillButton("PIN ${formatNumber(CalendarMath.hours(e.durationMinutes))} h", onPin)
-                        C3PillButton("LAUNCH TIMER", onLaunch)
-                    }
+                // dimmed and inert while selecting, but they keep their space so the card never changes size
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    C3PillButton("PIN ${formatNumber(CalendarMath.hours(e.durationMinutes))} h", onPin, enabled = !selecting)
+                    C3PillButton("LAUNCH TIMER", onLaunch, enabled = !selecting)
                 }
             }
             SelectionBadge(selecting, selected, Modifier.align(Alignment.TopEnd).padding(12.dp))
