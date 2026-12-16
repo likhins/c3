@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -211,13 +212,7 @@ fun C3App(launchTarget: String? = null, onLaunchTargetConsumed: () -> Unit = {})
                 },
                 bottomBar = { if (!landscape) C3BottomBar(current = route, onSelect = navigateTo) },
             ) { inner ->
-                HorizontalPager(
-                    state = pagerState,
-                    modifier = Modifier
-                        .padding(inner)
-                        .then(if (landscape) Modifier.navigationBarsPadding() else Modifier),
-                    beyondViewportPageCount = 1,
-                ) { page ->
+                val pageContent: @Composable (Int) -> Unit = { page ->
                     // pages fade and shrink slightly as they slide away (read at layer time: no recomposition per frame)
                     Box(
                         Modifier
@@ -263,6 +258,15 @@ fun C3App(launchTarget: String? = null, onLaunchTargetConsumed: () -> Unit = {})
                             }
                         }
                     }
+                }
+                val pagerModifier = Modifier
+                    .padding(inner)
+                    .then(if (landscape) Modifier.navigationBarsPadding() else Modifier)
+                // portrait: swipe sideways between tabs; landscape: swipe up / down (the rail slides the same way)
+                if (landscape) {
+                    VerticalPager(state = pagerState, modifier = pagerModifier, beyondViewportPageCount = 1) { pageContent(it) }
+                } else {
+                    HorizontalPager(state = pagerState, modifier = pagerModifier, beyondViewportPageCount = 1) { pageContent(it) }
                 }
             }
         }

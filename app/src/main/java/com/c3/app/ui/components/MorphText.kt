@@ -4,12 +4,17 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -25,9 +30,12 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.c3.app.calc.MorphMatcher
+import kotlin.math.ceil
+import kotlin.math.min
 
 private const val BASE_SP = 48f
 
@@ -50,6 +58,9 @@ private class MorphHolder {
 /**
  * Right-aligned text whose glyphs morph from the old value to the new one, Manim-style: glyphs that exist in
  * both strings glide (and scale) to their new places while the others fade out or in.
+ *
+ * Like the typed expression, a value that is wider than the box can be dragged sideways, with a soft fade on the
+ * edge where more digits continue. A long value starts at its first digit.
  */
 @Composable
 fun MorphText(
@@ -63,13 +74,20 @@ fun MorphText(
     val measurer: TextMeasurer = rememberTextMeasurer()
     val holder = remember { MorphHolder() }
     val progress = remember { Animatable(1f) }
-    var widthPx by remember { mutableIntStateOf(0) }
+    val scroll = rememberScrollState()
+    var viewportPx by remember { mutableIntStateOf(0) }
+    var canvasPx by remember { mutableIntStateOf(0) }
     var version by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
     val baseStyle = remember(style) { style.copy(fontSize = BASE_SP.sp) }
-    val height = with(LocalDensity.current) { (maxSizeSp * 1.35f).sp.toDp() }
+    val height = with(density) { (maxSizeSp * 1.35f).sp.toDp() }
+    val fadePx = with(density) { 28.dp.toPx() }
 
-    LaunchedEffect(text, sizeSp, widthPx, baseStyle) {
-        if (widthPx <= 0) return@LaunchedEffect
+    // a new value starts at its first digit
+    LaunchedEffect(text) { scroll.animateScrollTo(0, tween(280, easing = FastOutSlowInEasing)) }
+
+    LaunchedEffect(text, sizeSp, viewportPx, baseStyle) {
+        if (viewportPx <= 0) return@LaunchedEffect
 
         if (holder.layoutStyle != baseStyle) {
             holder.layouts.clear()
@@ -80,7 +98,11 @@ fun MorphText(
         }
         val scale = sizeSp / BASE_SP
         val widths = FloatArray(text.length) { holder.layouts.getValue(text[it]).size.width * scale }
-        var x = widthPx - widths.sum()
+        val total = widths.sum()
+        // the canvas is as wide as the value needs (never narrower than the box), so wide values can scroll
+        val canvasW = maxOf(viewportPx, ceil(total).toInt())
+        canvasPx = canvasW
+        var x = canvasW - total
         val xs = FloatArray(text.length) { i -> val cur = x; x += widths[i]; cur }
 
         if (!holder.initialized) {
@@ -132,31 +154,42 @@ fun MorphText(
         holder.current.forEach { g -> g.fromX = g.toX; g.fromA = g.toA; g.fromS = g.toS }
     }
 
-    Canvas(
+    Box(
         modifier
             .fillMaxWidth()
             .height(height)
-            .onSizeChanged { widthPx = it.width }
-            .semantics { contentDescription = text },
+            .onSizeChanged { viewportPx = it.width }
+            .fadingEdges(
+                { min(scroll.value.toFloat(), fadePx) },
+                { min((scroll.maxValue - scroll.value).toFloat(), fadePx) },
+            )
+            .horizontalScroll(scroll),
     ) {
-        @Suppress("UNUSED_VARIABLE") val redrawOnChange = version
-        val t = progress.value
+        Canvas(
+            Modifier
+                .width(with(density) { canvasPx.toDp() })
+                .fillMaxHeight()
+                .semantics { contentDescription = text },
+        ) {
+            @Suppress("UNUSED_VARIABLE") val redrawOnChange = version
+            val t = progress.value
 
-        fun drawGlyph(g: GlyphState) {
-            val layout = holder.layouts[g.ch] ?: return
-            val a = lerp(g.fromA, g.toA, t)
-            if (a <= 0.01f) return
-            val s = lerp(g.fromS, g.toS, t)
-            val gx = lerp(g.fromX, g.toX, t)
-            val gy = (size.height - layout.size.height * s) / 2f
-            withTransform({
-                translate(gx, gy)
-                scale(s, s, Offset.Zero)
-            }) {
-                drawText(layout, color = color, alpha = a)
+            fun drawGlyph(g: GlyphState) {
+                val layout = holder.layouts[g.ch] ?: return
+                val a = lerp(g.fromA, g.toA, t)
+                if (a <= 0.01f) return
+                val s = lerp(g.fromS, g.toS, t)
+                val gx = lerp(g.fromX, g.toX, t)
+                val gy = (size.height - layout.size.height * s) / 2f
+                withTransform({
+                    translate(gx, gy)
+                    scale(s, s, Offset.Zero)
+                }) {
+                    drawText(layout, color = color, alpha = a)
+                }
             }
+            holder.ghosts.forEach(::drawGlyph)
+            holder.current.forEach(::drawGlyph)
         }
-        holder.ghosts.forEach(::drawGlyph)
-        holder.current.forEach(::drawGlyph)
     }
 }

@@ -16,6 +16,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
+import com.c3.app.ui.components.blockPagerDrags
+import com.c3.app.ui.components.stopScrollChaining
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -209,11 +211,12 @@ private fun DisplayCard(
     val targetSize = when {
         primary.length <= 8 -> 48f
         primary.length <= 11 -> 40f
-        primary.length <= 14 -> 32f
-        else -> 24f
+        primary.length <= 14 -> 34f
+        else -> 30f
     } * (if (landscape) 0.8f else 1f)
 
-    Box(modifier.fillMaxWidth().c3Card().heightIn(min = if (landscape) 110.dp else 176.dp)) {
+    // swipes that start on the display scroll it (or do nothing) instead of switching tabs
+    Box(modifier.fillMaxWidth().c3Card().blockPagerDrags().heightIn(min = if (landscape) 110.dp else 176.dp)) {
         Row(
             Modifier.align(Alignment.TopStart).fillMaxWidth().padding(10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -355,7 +358,7 @@ private fun HistoryPanel(
                 Text("NO HISTORY YET", style = MaterialTheme.typography.labelMedium, color = c.muted)
             }
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyColumn(modifier = Modifier.stopScrollChaining(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 itemsIndexed(items, key = { _, item -> item.key }) { index, item ->
                     AppearAnimated(index, modifier = Modifier.animateItem()) {
                         HistoryRow(

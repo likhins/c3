@@ -57,6 +57,7 @@ import androidx.compose.ui.util.lerp
 import com.c3.app.clock.LapRank
 import com.c3.app.clock.LapRanking
 import com.c3.app.clock.StopwatchState
+import com.c3.app.ui.components.stopScrollChaining
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -95,7 +96,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -156,7 +156,7 @@ fun ClockScreen(
             Spacer(Modifier.height(8.dp))
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (tab) {
-                    0 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { AlarmPane(alarmVm) }
+                    0 -> Column(Modifier.fillMaxSize().stopScrollChaining().verticalScroll(rememberScrollState())) { AlarmPane(alarmVm) }
                     1 -> StopwatchLandscape(stopwatchVm, onSendToRibbon)
                     else -> TimerLandscape(timerVm, onSendToRibbon)
                 }
@@ -330,7 +330,7 @@ private fun StopwatchLandscape(vm: StopwatchViewModel, onSend: (String, ClockFor
                     exit = fadeOut(tween(160)),
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    Column(Modifier.fillMaxSize().stopScrollChaining().verticalScroll(rememberScrollState())) {
                         LapList(sw)
                     }
                 }

@@ -19,6 +19,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
+import com.c3.app.ui.components.stopScrollChaining
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -275,7 +276,7 @@ fun CalendarScreen(
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 agendaHeader()
                 Spacer(Modifier.height(8.dp))
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                Column(Modifier.weight(1f).fillMaxWidth().stopScrollChaining().verticalScroll(rememberScrollState())) {
                     agendaList()
                     Spacer(Modifier.height(12.dp))
                 }
