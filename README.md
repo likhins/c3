@@ -66,6 +66,6 @@ foreground service (timer), full-screen intent (alarm ring), boot completed (re-
 Long-press the `c³` logo for a minimalist dot-matrix Snake (swipe to steer, tap to start/pause).
 
 ## Gestures
-- **Swipe** anywhere in the content to move Calc → Cal → Clock → Calc and around again: sideways in portrait (right-to-left = next), up/down in landscape (swipe up = next). Swipes that start on the calculator display scroll it instead; lists absorb their own end-of-scroll. Tapping the bottom bar / rail slides to the tab too.
+- **Swipe sideways** anywhere in the content (portrait and landscape) to move Calc → Cal → Clock → Calc and around again (right-to-left = next). In landscape, picking a tab on the side rail switches with a vertical slide instead. Swipes that start on the calculator display scroll it rather than switching tabs. Tapping the bottom bar / rail slides to the tab too.
 - **Long-press** an event, alarm or calculator-history entry to start selecting. Tap to select more, then Delete (items slide out). Deleting an event also unpins any chip that was pinned from it.
 - **Tab bar slide:** touch the current tab in the bottom bar (or the side rail in landscape) and slide to the tab you want; the content follows as you cross each tab.

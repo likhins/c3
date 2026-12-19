@@ -6,6 +6,8 @@ import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -28,7 +30,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -74,15 +75,20 @@ import com.c3.app.ui.screens.ClockScreen
 import com.c3.app.ui.screens.EventSheet
 import com.c3.app.ui.screens.SnakeScreen
 import com.c3.app.ui.theme.C3
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlin.math.abs
 import kotlin.math.absoluteValue
 
 private const val CLOCK_TAB_TIMER = 2
 private const val TAB_COUNT = 3
+
+/** How far (as a fraction of the height) the content travels during a side-rail tab switch. */
+private const val RAIL_TRAVEL = 0.28f
 
 /** Page 0 of the looping pager sits at a multiple of 3, so page % 3 is the tab (Calc, Cal, Clock). */
 private const val START_PAGE = (Int.MAX_VALUE / 2 / TAB_COUNT) * TAB_COUNT
@@ -125,6 +131,25 @@ fun C3App(launchTarget: String? = null, onLaunchTargetConsumed: () -> Unit = {})
             val current = Math.floorMod(pagerState.currentPage, TAB_COUNT)
             val diff = Math.floorMod(d.ordinal - current, TAB_COUNT)
             if (diff != 0) pagerState.animateScrollToPage(pagerState.currentPage + if (diff == 1) 1 else -1)
+        }
+    }
+    // Tabs picked on the side rail (landscape) switch with a vertical slide: the content eases out and away,
+    // the pager jumps to the new tab, and the new content eases in from the other side.
+    val railSlide = remember { Animatable(0f) }
+    var railJob by remember { mutableStateOf<Job?>(null) }
+    val navigateFromRail: (Destination) -> Unit = { d ->
+        val current = Math.floorMod(pagerState.currentPage, TAB_COUNT)
+        val diff = Math.floorMod(d.ordinal - current, TAB_COUNT)
+        if (diff != 0) {
+            railJob?.cancel()
+            // down the rail = content slides up; up the rail = content slides down
+            val dir = if (d.ordinal > current) 1f else -1f
+            railJob = scope.launch {
+                railSlide.animateTo(-dir * RAIL_TRAVEL, tween(170, easing = FastOutSlowInEasing))
+                pagerState.scrollToPage(pagerState.currentPage + if (diff == 1) 1 else -1)
+                railSlide.snapTo(dir * RAIL_TRAVEL)
+                railSlide.animateTo(0f, tween(260, easing = FastOutSlowInEasing))
+            }
         }
     }
     LaunchedEffect(pagerState) {
@@ -176,7 +201,7 @@ fun C3App(launchTarget: String? = null, onLaunchTargetConsumed: () -> Unit = {})
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
         ) {
-            if (landscape) C3NavRail(current = route, onSelect = navigateTo)
+            if (landscape) C3NavRail(current = route, onSelect = navigateFromRail)
             Scaffold(
                 modifier = Modifier.weight(1f),
                 containerColor = c.canvas,
@@ -262,12 +287,15 @@ fun C3App(launchTarget: String? = null, onLaunchTargetConsumed: () -> Unit = {})
                 val pagerModifier = Modifier
                     .padding(inner)
                     .then(if (landscape) Modifier.navigationBarsPadding() else Modifier)
-                // portrait: swipe sideways between tabs; landscape: swipe up / down (the rail slides the same way)
-                if (landscape) {
-                    VerticalPager(state = pagerState, modifier = pagerModifier, beyondViewportPageCount = 1) { pageContent(it) }
-                } else {
-                    HorizontalPager(state = pagerState, modifier = pagerModifier, beyondViewportPageCount = 1) { pageContent(it) }
-                }
+                // Swipe sideways between tabs in portrait and landscape. (The side rail uses the vertical slide above.)
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = pagerModifier.graphicsLayer {
+                        translationY = railSlide.value * size.height
+                        alpha = 1f - (abs(railSlide.value) / RAIL_TRAVEL).coerceIn(0f, 1f)
+                    },
+                    beyondViewportPageCount = 1,
+                ) { pageContent(it) }
             }
         }
 
