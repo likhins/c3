@@ -9,11 +9,11 @@ scratchpad ribbon, turn calendar blocks into countdown timers, and keep everythi
 ![Android 9+](https://img.shields.io/badge/Android-9%2B-3ddc84)
 ![No internet permission](https://img.shields.io/badge/internet-none-success)
 
-<!-- Add screenshots to docs/screenshots/ and uncomment:
-| Calculator | Calendar | Clock |
-|---|---|---|
-| ![](docs/screenshots/calc.png) | ![](docs/screenshots/calendar.png) | ![](docs/screenshots/clock.png) |
--->
+| Calculator (Light) | Calculator (Dark) | Calendar | Alarms |
+|---|---|---|---|
+| ![](docs/screenshots/01-home_light.png) | ![](docs/screenshots/02-home_dark.png) | ![](docs/screenshots/03-calendar.png) | ![](docs/screenshots/04-alarm.png) |
+| Stopwatch | Timer | Scratchpad Pin | Snake Easter Egg |
+| ![](docs/screenshots/05-stopwatch.png) | ![](docs/screenshots/06-timer.png) | ![](docs/screenshots/07-pin.png) | ![](docs/screenshots/08-snake_egg.png) |
 
 ## Features
 
