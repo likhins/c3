@@ -1,0 +1,43 @@
+name: Bug report
+description: Something is broken or behaves unexpectedly
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: c³ version
+      description: Shown on the Releases page / the APK file name, e.g. v0.1.0-beta
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Phone model and Android version
+      placeholder: e.g. Samsung Galaxy A21s, Android 12 (One UI Core 4.1)
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open Clock → Stopwatch\n2. ..."
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [Calculator, Calendar, Alarm, Stopwatch, Timer, Scratchpad, Widget, Gestures / navigation, Other]
+  - type: textarea
+    id: logs
+    attributes:
+      label: Crash log or screenshots (optional)
+      description: "`adb logcat -b crash` output helps a lot for crashes. Alarms not firing? Say whether battery optimisation is on for c³."

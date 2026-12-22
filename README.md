@@ -1,71 +1,100 @@
-# c³ (C-Cube)
+# c³
 
-Native Android utility app that unifies a **Calculator**, **Calendar** and **Clock** (alarm, stopwatch, timer)
-through a shared **Scratchpad Ribbon** ("Smart Time-Block Math"), styled as a Nothing OS–inspired industrial
-monochrome UI. 100% Kotlin + Jetpack Compose, MVVM, Room, Coroutines/Flow.
-`minSdk 28` (Android 9) · `targetSdk / compileSdk 35`.
+**A calculator, calendar and clock that talk to each other.** Pin a result, an event or a stopwatch time to the
+scratchpad ribbon, turn calendar blocks into countdown timers, and keep everything in one calm, monochrome app.
 
-## Build
-```bash
-gradle wrapper --gradle-version 8.9   # once, if gradlew is not present
-./gradlew testDebugUnitTest assembleDebug
-```
-Debug APK: `app/build/outputs/apk/debug/app-debug.apk`
+> ⚠️ **Beta.** c³ is new. Please don't rely on it as your only alarm yet; test it on your phone first.
 
-### Release APK
-```bash
-./gradlew assembleRelease
-```
-Output: `app/build/outputs/apk/release/app-release.apk` (installable). Signing, in priority order:
-1. Your own key, if `C3_KEYSTORE_PATH`, `C3_KEYSTORE_PASSWORD`, `C3_KEY_ALIAS`, `C3_KEY_PASSWORD` are set.
-2. The bundled **dev key** `app/c3-dev.jks` (password `c3devkey`, alias `c3dev`). It is public, so it is for
-   sideloading/testing only, never the Play Store. Every build uses the same key, so updates install over each other.
-3. The Android debug key, if the dev key file is missing.
+![License: MIT](https://img.shields.io/badge/license-MIT-blue)
+![Android 9+](https://img.shields.io/badge/Android-9%2B-3ddc84)
+![No internet permission](https://img.shields.io/badge/internet-none-success)
 
-Create your own key:
-```bash
-keytool -genkeypair -v -keystore my-release.jks -alias c3 -keyalg RSA -keysize 2048 -validity 36500
-base64 -w0 my-release.jks     # paste into the C3_KEYSTORE_BASE64 repository secret
-```
-Release builds use R8 (`isMinifyEnabled = true`). If a release build ever misbehaves, set it to `false` in `app/build.gradle.kts`.
-
-### GitHub Actions
-`.github/workflows/android-ci.yml` runs on every push/PR: unit tests, debug build, release build, and uploads both APKs
-(`c3-app-debug`, `c3-app-release`). To get a **signed** release APK, add repository secrets
-`C3_KEYSTORE_BASE64` (base64 of your `.jks`), `C3_KEYSTORE_PASSWORD`, `C3_KEY_ALIAS`, `C3_KEY_PASSWORD`.
-If the Gradle wrapper jar is not committed, CI generates it.
-
-## Fonts (optional; the build never depends on them)
-Both are open source (SIL OFL). Drop the files into `app/src/main/res/font/` (lowercase, underscores):
-- Display (logo, readouts, headers): `geist_serif.ttf` (also accepted: `geist_serif_regular`, `geist_mono`, `geist`, `ntype82`)
-- Body/keypad/chips: `space_grotesk_regular.ttf`, `space_grotesk_medium.ttf`, `space_grotesk_bold.ttf`
-
-Sizes are set in `Type.kt`. Without the files the app falls back to system Monospace / SansSerif.
+<!-- Add screenshots to docs/screenshots/ and uncomment:
+| Calculator | Calendar | Clock |
+|---|---|---|
+| ![](docs/screenshots/calc.png) | ![](docs/screenshots/calendar.png) | ![](docs/screenshots/clock.png) |
+-->
 
 ## Features
-- **Scratchpad Ribbon** (persistent top bar): pinned results, calendar events and clock times live here as sticky notes. Tap or long-press a chip to open its note card: rename it ("Groceries", "Bills"), read the exact value, schedule it as a block (time chips) or remove it. Chips never feed back into the calculator. Saved in Room, so they survive app kills.
-- **Calculator:** typed characters glide in from the right while the others slide left; the result slides in with a left-slide. A History panel (clock icon) opens with a horizontal pan. Rotating to landscape, or tapping `SCI`, shows the scientific keypad (sin/cos/tan, inverses, ln/log, powers, roots, factorial, π, e, DEG/RAD).
-- **Calculator (basics):** own expression parser (`+ − × ÷ % ( )`), `STD | SCI` switch (SCI rotates to the scientific landscape layout), `PIN` to ribbon.
-  The expression and mode are saved and restored even after swiping the app away from Recents.
-- **Clock:** Alarm (Room, exact alarms, full-screen ring, snooze/dismiss, re-armed after reboot), Stopwatch (laps, send to ribbon),
-  Timer (foreground service, notification, backup alarm, send to ribbon).
-- **Calendar:** month grid, daily agenda, events with duration and rate/tag. Launch a timer from an event, pin its hours,
-  or schedule a ribbon chip as a block.
-- **Widget:** "c³" shows the next enabled alarm and quick-launch pills for Calc, Cal and Timer.
-  Long-press the home screen → Widgets → c³.
 
-## Permissions
-Notifications (Android 13+), exact alarms (`SCHEDULE_EXACT_ALARM` on 12/12L with an in-app prompt, `USE_EXACT_ALARM` on 13+),
-foreground service (timer), full-screen intent (alarm ring), boot completed (re-arm alarms).
+- **Calculator** with a full expression parser, scientific mode (rotate to landscape, or tap **SCI**), DEG/RAD, percent
+  maths, history you can multi-select and delete, and smooth One UI–style typing animations.
+- **Scratchpad ribbon:** pin results, calendar events and stopwatch times as sticky notes. Rename them ("Groceries",
+  "Bills"), read the exact value, schedule a time chip back onto the calendar.
+- **Calendar** with a daily agenda, events with duration and an hourly rate or tag, one-tap "Launch timer", and
+  multi-select delete.
+- **Clock:** alarms (exact, full-screen, snooze, restored after reboot), a big stopwatch with fastest/slowest lap
+  highlighting, and a background-safe timer.
+- **Home-screen widget:** next alarm and quick-launch buttons.
+- **Gestures:** swipe between tabs (they loop), or slide the tab indicator. Built for portrait and landscape.
+- A small hidden surprise. Try long-pressing the logo.
 
-## Known limits
-- A running timer or stopwatch is lost if Android kills the app process (alarms and chips are persisted).
-- Release lint is off so it cannot block the APK; run `./gradlew lintDebug` separately.
+## Install
 
-## Easter egg
-Long-press the `c³` logo for a minimalist dot-matrix Snake (swipe to steer, tap to start/pause).
+1. Open the [**Releases**](../../releases) page and download the latest `c3-vX.Y.Z.apk`.
+2. Android will ask to allow *Install unknown apps* for your browser or file manager: allow it for this install.
+3. Open the APK. Requires **Android 9 or newer**.
+4. Optional: verify the download with `sha256sum -c c3-vX.Y.Z.apk.sha256`.
 
-## Gestures
-- **Swipe sideways** anywhere in the content (portrait and landscape) to move Calc → Cal → Clock → Calc and around again (right-to-left = next). In landscape, picking a tab on the side rail switches with a vertical slide instead. Swipes that start on the calculator display scroll it rather than switching tabs. Tapping the bottom bar / rail slides to the tab too.
-- **Long-press** an event, alarm or calculator-history entry to start selecting. Tap to select more, then Delete (items slide out). Deleting an event also unpins any chip that was pinned from it.
-- **Tab bar slide:** touch the current tab in the bottom bar (or the side rail in landscape) and slide to the tab you want; the content follows as you cross each tab.
+**For reliable alarms**, allow notifications and *Alarms & reminders*, and set c³'s battery usage to **Unrestricted**
+in Android settings (some phones, notably Samsung and Xiaomi, otherwise delay or kill background alarms).
+
+## Permissions, and why
+
+| Permission | Why |
+|---|---|
+| Notifications | Timer and alarm notifications |
+| Alarms & reminders (exact alarms) | Fire alarms on time |
+| Full-screen notifications | Show the alarm screen over the lock screen |
+| Foreground service | Keep a running timer alive in the background |
+| Receive boot completed | Re-arm your alarms after a restart |
+| Vibrate | Alarm and timer vibration |
+
+## Privacy
+
+c³ declares **no internet permission**, so it cannot send anything anywhere. There are no accounts, ads or analytics.
+Your alarms, events, history and notes stay in the app's private storage on your device. (If you have Android's own
+device backup turned on, it may include app data, as it does for most apps.)
+
+## Known limitations
+
+- A running **timer or stopwatch is lost** if Android kills the app process (alarms and pinned notes are saved).
+- Heavy battery optimisation can delay alarms on some phones (see Install).
+- The widget refreshes when alarms change, not every minute.
+- Phone layouts only so far; tablets are untested.
+
+## Build from source
+
+```bash
+./gradlew testDebugUnitTest assembleDebug      # JDK 17, Android SDK 35
+```
+
+The debug APK ends up in `app/build/outputs/apk/debug/`. `./gradlew assembleRelease` builds the R8-minified release
+variant; without signing secrets it is signed with the debug key (for testing only). Publishing is automated by
+`.github/workflows/release.yml`; see [docs/RELEASING.md](docs/RELEASING.md).
+
+**Fonts:** the app looks for Geist Serif and Space Grotesk in `app/src/main/res/font/` (see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). Without them it falls back to system fonts, so the build never
+depends on them.
+
+## Roadmap ideas
+
+Unit conversion, keeping a running timer across process death, more themes, translations, tablet layouts,
+F-Droid listing. Suggestions welcome in [Issues](../../issues).
+
+## Support the project
+
+c³ is free and open source. If it's useful to you, you can support its development through **GitHub Sponsors** (the
+*Sponsor* button at the top of this repository). It's entirely optional and doesn't buy support or features. Starring
+the repo and sharing feedback helps just as much.
+
+## License and credits
+
+Code: [MIT](LICENSE) © 2026 Likhin S. Fonts and libraries: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+c³ is an independent project with an industrial, monochrome look inspired by that design style. It is **not affiliated
+with or endorsed by Nothing Technology Limited**, and uses none of their assets.
+
+## How it was made
+
+Designed, directed and tested by Likhin S, with AI assistance (Claude by Anthropic) for much of the code.

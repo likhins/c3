@@ -10,27 +10,19 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.c3.app"
+        // What users and Android see. (The internal code package, `namespace` above, is separate and can be renamed later.)
+        applicationId = "dev.likhins.c3"
         minSdk = 28
         targetSdk = 35
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "0.1.0-beta"
     }
 
-    // Optional release signing: set these env vars (CI does this from repository secrets).
+    // Release signing comes from environment variables (the release workflow fills them from repository
+    // secrets; see docs/RELEASING.md). Without them (local builds, contributors) the release build falls back to the
+    // debug key: fine for testing, never for publishing.
     val keystorePath: String? = System.getenv("C3_KEYSTORE_PATH")
-    // Stable DEV key committed with the project so every CI/local release APK is installable and
-    // updatable. NOT for Play Store use: supply your own key via the env vars above for that.
-    val devKeystore = file("c3-dev.jks")
     signingConfigs {
-        if (devKeystore.exists()) {
-            create("dev") {
-                storeFile = devKeystore
-                storePassword = "c3devkey"
-                keyAlias = "c3dev"
-                keyPassword = "c3devkey"
-            }
-        }
         if (keystorePath != null) {
             create("release") {
                 storeFile = file(keystorePath)
@@ -46,9 +38,7 @@ android {
         release {
             // R8 makes Compose noticeably smoother. If a release build ever misbehaves, set this to false.
             isMinifyEnabled = true
-            signingConfig = signingConfigs.findByName("release")
-                ?: signingConfigs.findByName("dev")
-                ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

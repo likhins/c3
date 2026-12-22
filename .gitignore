@@ -6,3 +6,8 @@ build/
 captures/
 .externalNativeBuild/
 .cxx/
+
+# signing material must never be committed
+*.jks
+*.keystore
+keystore.properties
